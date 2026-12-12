@@ -23,6 +23,10 @@ Unicode true
 !include "x64.nsh"
 !include "LogicLib.nsh"
 !include "Sections.nsh"
+!include "WordFunc.nsh"
+!include "TextFunc.nsh"
+!insertmacro WordFind
+!insertmacro TrimNewLines
 
 Name "${APP_NAME}"
 OutFile "${OUTFILE}"
@@ -77,8 +81,15 @@ Section "${APP_NAME}" SecMain
   Pop $0
   Delete "$DESKTOP\${APP_NAME}.lnk"
 
+  ; Atualizacao: apaga arquivos da versao anterior listados em Instalados.txt (so caminhos relativos seguros).
+  Call CleanOldFiles
+
+  ; Lista gerada pelo build-installer.ps1: SetOutPath/File de cada arquivo e gravacao de Instalados.txt.
   SetOutPath "$INSTDIR"
-  File "${APP_DIR}\${APP_EXE}"
+  FileOpen $9 "$INSTDIR\Instalados.txt" w
+  !include "generated\files-install.nsh"
+  FileClose $9
+  SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Desinstalar.exe"
 
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
@@ -130,6 +141,37 @@ Section "Iniciar com o Windows" SecStartup
   startup_done:
 SectionEnd
 
+Function CleanOldFiles
+  ClearErrors
+  FileOpen $0 "$INSTDIR\Instalados.txt" r
+  ${If} ${Errors}
+    Return
+  ${EndIf}
+  loop:
+    FileRead $0 $1
+    ${If} ${Errors}
+      Goto done
+    ${EndIf}
+    ${TrimNewLines} "$1" $1
+    ${If} $1 == ""
+      Goto loop
+    ${EndIf}
+    StrCpy $2 $1 1
+    StrCpy $3 $1 1 1
+    ${If} $2 == "\"
+    ${OrIf} $3 == ":"
+      Goto loop
+    ${EndIf}
+    ${WordFind} "$1" ".." "E+1" $4
+    ${If} ${Errors}
+      ClearErrors
+      Delete "$INSTDIR\$1"
+    ${EndIf}
+    Goto loop
+  done:
+  FileClose $0
+FunctionEnd
+
 Function .onInit
   SetRegView 64
   ReadRegStr $0 HKLM "Software\ContadorDeFPS" "InstallDir"
@@ -173,7 +215,9 @@ Section "Uninstall"
   nsExec::ExecToLog '"$SYSDIR\schtasks.exe" /Delete /TN "${APP_NAME}" /F'
   Pop $0
 
-  Delete "$INSTDIR\${APP_EXE}"
+  ; Lista gerada pelo build-installer.ps1: Delete de cada arquivo instalado e RMDir (nao recursivo) das subpastas.
+  !include "generated\files-uninstall.nsh"
+  Delete "$INSTDIR\Instalados.txt"
   Delete "$INSTDIR\Desinstalar.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"

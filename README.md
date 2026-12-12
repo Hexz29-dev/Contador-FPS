@@ -73,6 +73,6 @@ dotnet test          # roda os testes
 .\build-installer.ps1  # gera dist\Setup-ContadorFPS-1.0.0.exe
 ```
 
-O `build-installer.ps1` precisa do **NSIS 3** (`makensis`, normalmente em `C:\Program Files (x86)\NSIS`). Ele publica o app com o .NET embutido em `dist\installer-app\` e monta o instalador a partir de `installer\installer.nsi`. O ícone do app (`src\FpsCounter\Assets\app.ico`) vem do mesmo desenho do ícone da bandeja; para regerá-lo, rode `FPS_WRITE_ICON=1 dotnet test --filter AppIconTests` (no PowerShell: `$env:FPS_WRITE_ICON=1`).
+O `build-installer.ps1` precisa do **NSIS 3** (`makensis`, normalmente em `C:\Program Files (x86)\NSIS`). Ele publica o app com o .NET embutido (uma pasta de arquivos, não um exe único, porque o WPF não carrega de dentro de um exe único) em `dist\installer-app\` e monta o instalador a partir de `installer\installer.nsi`. O ícone do app (`src\FpsCounter\Assets\app.ico`) vem do mesmo desenho do ícone da bandeja; para regerá-lo, rode `FPS_WRITE_ICON=1 dotnet test --filter AppIconTests` (no PowerShell: `$env:FPS_WRITE_ICON=1`).
 
 O `publish.ps1` gera um único arquivo `dist\FpsCounter.exe` (a pasta `dist` não vai para o git) e nenhum outro arquivo de programa: não há `.pdb` nem DLLs ao lado, e o exe não extrai arquivos para a pasta temporária ao abrir.
