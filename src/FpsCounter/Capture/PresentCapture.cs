@@ -13,7 +13,7 @@ public sealed class PresentCaptureException : Exception
 /// <summary>Captura eventos ETW de Present e os repassa ao <see cref="FrameTracker"/>.</summary>
 public sealed class PresentCapture : IDisposable
 {
-    internal const string SessionName = "FpsCounterSession";
+    internal static readonly string SessionName = CaptureRestart.SessionNameFor("FpsCounterSession");
     internal const string NotElevatedMessage =
         "O Contador de FPS precisa ser executado como administrador para ler os quadros dos jogos.";
 

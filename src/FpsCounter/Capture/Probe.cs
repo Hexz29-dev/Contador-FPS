@@ -12,6 +12,9 @@ public static class Probe
 {
     private readonly record struct Key(int Pid, Guid Provider, int Id);
 
+    /// <summary>Sessão própria: a sonda não pode derrubar a sessão do contador em execução.</summary>
+    internal static readonly string SessionName = CaptureRestart.SessionNameFor("FpsCounterProbeSession");
+
     public static void Run(string outputPath, int seconds = 10)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
@@ -26,8 +29,8 @@ public static class Probe
         var started = DateTime.Now;
         try
         {
-            TraceEventSession.GetActiveSession(PresentCapture.SessionName)?.Stop();
-            using var session = new TraceEventSession(PresentCapture.SessionName) { StopOnDispose = true };
+            using (var old = TraceEventSession.GetActiveSession(SessionName)) old?.Stop();
+            using var session = new TraceEventSession(SessionName) { StopOnDispose = true };
             session.EnableProvider(EtwProviders.Dxgi, TraceEventLevel.Informational, ulong.MaxValue);
             session.EnableProvider(EtwProviders.D3D9, TraceEventLevel.Informational, ulong.MaxValue);
             session.EnableProvider(EtwProviders.DxgKrnl, TraceEventLevel.Informational, EtwProviders.DxgKrnlKeywords);
@@ -44,7 +47,13 @@ public static class Probe
             thread.Start();
             Thread.Sleep(TimeSpan.FromSeconds(seconds));
             session.Stop();
-            thread.Join(5000);
+            if (!thread.Join(5000))
+            {
+                // A thread ainda pode estar escrevendo no dicionário: não dá para enumerá-lo com segurança.
+                File.WriteAllText(outputPath,
+                    "A sonda não terminou de processar os eventos a tempo; as contagens foram descartadas." + Environment.NewLine);
+                return;
+            }
         }
         catch (Exception ex)
         {
