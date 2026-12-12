@@ -1,0 +1,74 @@
+using System.Windows.Input;
+using System.Windows.Interop;
+
+namespace FpsCounter.Overlay;
+
+/// <summary>Atalho global via RegisterHotKey numa janela só de mensagens.</summary>
+public sealed class GlobalHotkey : IDisposable
+{
+    private const int HotkeyId = 0x4650;
+    private const uint MOD_ALT = 1, MOD_CONTROL = 2, MOD_SHIFT = 4, MOD_WIN = 8, MOD_NOREPEAT = 0x4000;
+    private static readonly IntPtr HwndMessage = new(-3);
+
+    private readonly HwndSource _source;
+    private bool _registered;
+
+    public event Action? Pressed;
+
+    public GlobalHotkey()
+    {
+        _source = new HwndSource(new HwndSourceParameters("FpsCounterHotkey") { ParentWindow = HwndMessage });
+        _source.AddHook(WndProc);
+    }
+
+    /// <summary>Registra (substituindo o anterior). <c>false</c> se o atalho já está em uso.</summary>
+    public bool Register(ModifierKeys modifiers, Key key)
+    {
+        Unregister();
+        uint mods = MOD_NOREPEAT;
+        if (modifiers.HasFlag(ModifierKeys.Alt)) mods |= MOD_ALT;
+        if (modifiers.HasFlag(ModifierKeys.Control)) mods |= MOD_CONTROL;
+        if (modifiers.HasFlag(ModifierKeys.Shift)) mods |= MOD_SHIFT;
+        if (modifiers.HasFlag(ModifierKeys.Windows)) mods |= MOD_WIN;
+        var vk = (uint)KeyInterop.VirtualKeyFromKey(key);
+        if (vk == 0) return false;
+        _registered = Win32.RegisterHotKey(_source.Handle, HotkeyId, mods, vk);
+        return _registered;
+    }
+
+    private void Unregister()
+    {
+        if (!_registered) return;
+        Win32.UnregisterHotKey(_source.Handle, HotkeyId);
+        _registered = false;
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == Win32.WM_HOTKEY && wParam.ToInt32() == HotkeyId)
+        {
+            handled = true;
+            Pressed?.Invoke();
+        }
+        return IntPtr.Zero;
+    }
+
+    /// <summary>Texto para exibir, ex.: "Ctrl+Shift+F".</summary>
+    public static string Describe(ModifierKeys modifiers, Key key)
+    {
+        var parts = new List<string>();
+        if (modifiers.HasFlag(ModifierKeys.Control)) parts.Add("Ctrl");
+        if (modifiers.HasFlag(ModifierKeys.Alt)) parts.Add("Alt");
+        if (modifiers.HasFlag(ModifierKeys.Shift)) parts.Add("Shift");
+        if (modifiers.HasFlag(ModifierKeys.Windows)) parts.Add("Win");
+        parts.Add(key.ToString());
+        return string.Join("+", parts);
+    }
+
+    public void Dispose()
+    {
+        Unregister();
+        _source.RemoveHook(WndProc);
+        _source.Dispose();
+    }
+}
