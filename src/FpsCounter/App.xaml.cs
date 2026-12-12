@@ -214,6 +214,19 @@ public partial class App : Application
         }
     }
 
+    // Chromium/Electron apresentam pelo processo-filho de GPU; so roda quando o PID em primeiro plano nao tem dados.
+    private int FindPresentingChild(int foregroundPid, double nowMs)
+    {
+        Span<int> pids = stackalloc int[64];
+        var n = _tracker!.CopyActivePids(pids);
+        Span<(int Pid, double Fps)> active = stackalloc (int, double)[n];
+        var count = 0;
+        for (var i = 0; i < n; i++)
+            if (_tracker.GetSnapshot(pids[i], nowMs) is { HasData: true } s)
+                active[count++] = (pids[i], s.Fps);
+        return ForegroundWatcher.ResolvePresentingPid(foregroundPid, active[..count], ForegroundWatcher.ParentPid);
+    }
+
     private void ExitApp()
     {
         Cleanup();

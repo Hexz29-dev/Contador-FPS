@@ -48,6 +48,19 @@ public sealed class FrameTracker
             return _entries.TryGetValue(pid, out var e) ? e.Stats.GetSnapshot(nowMs) : null;
     }
 
+    /// <summary>Copia os PIDs rastreados (ate o tamanho de <paramref name="destination"/>); retorna quantos.</summary>
+    public int CopyActivePids(Span<int> destination)
+    {
+        var n = 0;
+        lock (_lock)
+            foreach (var pid in _entries.Keys)
+            {
+                if (n == destination.Length) break;
+                destination[n++] = pid;
+            }
+        return n;
+    }
+
     public void Prune(double nowMs)
     {
         lock (_lock)

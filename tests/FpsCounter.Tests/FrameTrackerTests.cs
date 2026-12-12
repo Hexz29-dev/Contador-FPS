@@ -46,4 +46,21 @@ public class FrameTrackerTests
         t.OnPresent(5, PresentSource.Dxgi, 15);
         Assert.Equal(3, t.GetSnapshot(5, 20)!.Value.Fps, 0);
     }
+
+    [Fact]
+    public void CopyActivePids_lists_tracked_pids_up_to_capacity()
+    {
+        var t = new FrameTracker();
+        t.OnPresent(1, PresentSource.Dxgi, 0);
+        t.OnPresent(2, PresentSource.Dxgi, 0);
+        t.OnPresent(3, PresentSource.Dxgi, 0);
+        Span<int> all = stackalloc int[8];
+        var n = t.CopyActivePids(all);
+        Assert.Equal(3, n);
+        var got = all[..n].ToArray();
+        Array.Sort(got);
+        Assert.Equal(new[] { 1, 2, 3 }, got);
+        Span<int> two = stackalloc int[2];
+        Assert.Equal(2, t.CopyActivePids(two));
+    }
 }

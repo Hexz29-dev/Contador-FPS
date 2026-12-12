@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FpsCounter.Stats;
 using Microsoft.Diagnostics.Tracing;
 using Microsoft.Diagnostics.Tracing.Session;
@@ -17,6 +18,7 @@ public sealed class PresentCapture : IDisposable
         "O Contador de FPS precisa ser executado como administrador para ler os quadros dos jogos.";
 
     private readonly FrameTracker _tracker;
+    private readonly StreamClock _clock = new();
     private TraceEventSession? _session;
     private Thread? _thread;
     private volatile bool _disposing;
@@ -26,19 +28,8 @@ public sealed class PresentCapture : IDisposable
 
     public PresentCapture(FrameTracker tracker) => _tracker = tracker;
 
-    /// <summary>Tempo atual na mesma escala de TimeStampRelativeMSec.</summary>
-    public double NowMs
-    {
-        get
-        {
-            try
-            {
-                var s = _session?.Source;
-                return s == null ? 0 : (DateTime.Now - s.SessionStartTime).TotalMilliseconds;
-            }
-            catch (ObjectDisposedException) { return 0; }
-        }
-    }
+    /// <summary>Tempo do fluxo de eventos, na mesma escala de TimeStampRelativeMSec.</summary>
+    public double NowMs => _clock.Now(Stopwatch.GetTimestamp());
 
     public void Start()
     {
@@ -88,7 +79,11 @@ public sealed class PresentCapture : IDisposable
     private void OnEvent(TraceEvent data)
     {
         if (EtwProviders.TryMap(data.ProviderGuid, (int)data.ID, out var source))
-            _tracker.OnPresent(data.ProcessID, source, data.TimeStampRelativeMSec);
+        {
+            var ms = data.TimeStampRelativeMSec;
+            _tracker.OnPresent(data.ProcessID, source, ms);
+            _clock.OnEvent(ms, Stopwatch.GetTimestamp());
+        }
     }
 
     public void Dispose()
