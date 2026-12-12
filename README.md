@@ -1,78 +1,117 @@
 # Contador de FPS
 
-Um contador de FPS para Windows que aparece por cima do jogo. Mostra FPS, tempo de quadro (ms), o "1% low" e um mini gráfico. Fica no canto da tela que você escolher e não atrapalha o mouse (os cliques passam direto pelo contador).
+Um contador de FPS para Windows que fica no canto da tela enquanto você joga. Ele mostra:
 
-## Como funciona (e por que é seguro com anti-cheat)
+- o **FPS** do jogo;
+- o **tempo de quadro** em milissegundos;
+- o **1% low**, ou seja, o FPS nos piores momentos (é ele que mostra as travadinhas);
+- um **mini gráfico** dos últimos segundos.
 
-O programa **não injeta nada no jogo**. Ele só escuta os eventos de apresentação de quadros que o próprio Windows já publica (ETW: DXGI, D3D9 e DxgKrnl). Como não mexe na memória nem em DLLs do jogo, ele não deve ser tratado como cheat pelos anti-cheats. Mesmo assim, nenhum programa pode garantir isso por conta de cada anti-cheat: use por sua conta e risco.
+O número muda de cor conforme o desempenho: **verde** a partir de 60 FPS, **amarelo** de 30 a 59 e **vermelho** abaixo de 30. Os limites podem ser ajustados nas configurações.
 
-**APIs gráficas testadas:** DirectX 9, 10, 11 e 12 e OpenGL. Vulkan deve funcionar pelo evento de apresentação do kernel (DxgKrnl), mas ainda não foi testado.
+<p>
+  <img src="docs/images/contador-144.png" alt="Contador verde mostrando 144 FPS" width="220">
+  <img src="docs/images/contador-45.png" alt="Contador amarelo mostrando 45 FPS" width="220">
+  <img src="docs/images/contador-20.png" alt="Contador vermelho mostrando 20 FPS" width="220">
+</p>
+
+O contador é transparente aos cliques: o mouse passa direto por ele, então ele não atrapalha o jogo. Ele detecta sozinho o jogo que está na frente e aparece no monitor onde esse jogo está.
+
+## Antes de baixar, saiba que
+
+- **Funciona no Windows 10 e 11 de 64 bits.** O instalador já traz tudo o que o programa precisa, então não é preciso instalar mais nada.
+- **Ocupa cerca de 180 MB** depois de instalado. O instalador tem cerca de 52 MB.
+- **Pede permissão de administrador.** O Windows só entrega as informações de quadros para programas com essa permissão. Se você marcar "Iniciar com o Windows", o UAC não é pedido a cada login.
+- **Ao instalar, o Windows deve mostrar o aviso "editor desconhecido"** (a tela azul do SmartScreen), porque o instalador não tem assinatura digital paga. Para continuar, clique em **Mais informações** e depois em **Executar assim mesmo**.
+- **Não funciona em tela cheia exclusiva.** Nesse modo o Windows não deixa nada aparecer por cima do jogo. Use **janela sem bordas** (também chamada de "borderless" ou "tela cheia em janela") ou **modo janela**. Quase todos os jogos atuais têm essa opção.
+- **Jogos suportados:** os testes foram feitos com DirectX 9, 10, 11 e 12 e com OpenGL. Jogos em **Vulkan** devem funcionar, mas isso ainda não foi confirmado. Navegadores e apps como Discord também são medidos.
+- **Não mexe no jogo.** O programa não injeta nada no jogo e não lê a memória dele. Ele só lê os avisos de "quadro pronto" que o próprio Windows publica. Por isso não deve ser visto como trapaça pelos sistemas anti-cheat. Mesmo assim, não há como garantir isso para todos os anti-cheats existentes: use por sua conta e risco.
+- **Não usa internet e não coleta nada.** O programa não se conecta a nenhum servidor. Suas configurações ficam só no seu computador.
 
 ## Instalação
 
-A forma mais fácil: use o instalador. Ele já traz o .NET embutido, então **não precisa instalar mais nada** (Windows 10 ou 11, 64 bits).
+1. Baixe `Setup-ContadorFPS-1.0.0.exe` e dê dois cliques nele.
+2. Se aparecer o aviso do SmartScreen, clique em **Mais informações** e depois em **Executar assim mesmo**.
+3. Aceite o pedido de administrador e siga o assistente. A pasta padrão é `C:\Program Files\Contador de FPS`.
+4. Na etapa **Componentes** há duas opções, ambas já marcadas:
+   - **Atalho na Área de Trabalho**;
+   - **Iniciar com o Windows**: o contador abre sozinho cerca de 10 segundos depois que você entra no Windows. Essa opção só funciona se o programa ficar na pasta Arquivos de Programas.
+5. Na última tela, deixe marcado **Abrir o Contador de FPS agora**.
 
-1. Baixe o arquivo `Setup-ContadorFPS-1.0.0.exe` e dê dois cliques nele.
-2. Se o Windows mostrar a tela azul do **SmartScreen** dizendo "editor desconhecido" (o instalador ainda não tem assinatura digital), clique em **Mais informações** e depois em **Executar assim mesmo**.
-3. Aceite o pedido de administrador (UAC) e siga o assistente: Boas-vindas, pasta, componentes e instalação. A pasta padrão é `C:\Program Files\Contador de FPS`.
-4. Em **Componentes** você escolhe:
-   - **Atalho na Área de Trabalho** (marcado por padrão);
-   - **Iniciar com o Windows** (marcado por padrão): o contador abre sozinho cerca de 10 segundos depois que você entra no Windows, já como administrador e **sem pedir o UAC** a cada login. Se não quiser isso, desmarque a caixa.
-5. Na última tela, deixe marcado **Abrir o Contador de FPS agora** para já começar a usar.
-
-Se o Windows pedir a senha de outra conta de administrador, o "Abrir agora" e a pergunta sobre remover as configurações (ao desinstalar) valem para a conta que autorizou a instalação. A inicialização com o Windows vale para a conta que está usando o Windows, e só é oferecida quando o programa fica em Arquivos de Programas.
-
-Para atualizar, é só rodar um Setup mais novo por cima: o instalador fecha o programa, troca os arquivos e mantém suas configurações.
-
-**Como desinstalar:** abra **Configurações > Aplicativos** (ou "Adicionar ou remover programas"), escolha **Contador de FPS** e clique em **Desinstalar**. O desinstalador fecha o programa, remove os arquivos, os atalhos e a inicialização com o Windows, e pergunta se você também quer apagar as configurações salvas (o padrão é **Não**).
-
-## Como abrir sem instalar
-
-Se preferir não instalar, use o `FpsCounter.exe` solto (gerado por `publish.ps1`):
-
-1. Instale o **.NET 11 Desktop Runtime** (x64), se ainda não tiver: https://dotnet.microsoft.com/download/dotnet/11.0 (o `FpsCounter.exe` não traz o runtime junto).
-2. Dê dois cliques em `FpsCounter.exe`. Ele pode ser copiado para qualquer pasta.
-3. O Windows vai pedir **permissão de administrador** (UAC). Aceite. Isso é necessário porque a captura dos eventos de quadros (sessão ETW em tempo real) só funciona com privilégios elevados.
-4. Um ícone aparece na bandeja do sistema (perto do relógio). No Windows 10 ele pode ficar escondido na setinha **"^"** ao lado do relógio: arraste-o de lá para a barra de tarefas para deixá-lo sempre visível.
-5. Só uma cópia do programa roda por vez. Abrir o `FpsCounter.exe` de novo com ele já aberto traz o ícone de volta à bandeja e abre as configurações.
+**Para atualizar**, rode um instalador mais novo por cima. Ele fecha o programa, troca os arquivos e mantém suas configurações.
 
 ## Como usar
 
-- **Ícone da bandeja**: clique com o botão direito para abrir o menu:
-  - *Mostrar/ocultar contador*
-  - *Configurações…*
-  - *Sair*
+Depois de aberto, o programa fica no **ícone da bandeja**, perto do relógio. No Windows 10 o ícone pode estar escondido na setinha **^**; arraste-o para a barra de tarefas para deixá-lo sempre visível.
 
-  Clique duplo no ícone abre as configurações.
-- **Atalho**: `Ctrl+Shift+F` mostra/oculta o contador (dá para mudar nas configurações). Atenção: enquanto o contador está aberto, ele fica com essa combinação, que no VS Code, no Visual Studio e nas IDEs da JetBrains é o "Localizar nos arquivos". Se você usa esses programas, troque o atalho em **Configurações**.
-- **Configurações**: janela escura com pré-visualização ao vivo. Você escolhe o canto da tela, o que mostrar e o atalho. As opções ficam salvas em `%AppData%\FpsCounter\settings.json`.
-- O contador aparece no monitor onde o jogo está rodando.
+- **Clique com o botão direito** no ícone para abrir o menu: *Mostrar/ocultar contador*, *Configurações…*, *Reiniciar captura* e *Sair*.
+- **Clique duplo** no ícone abre as configurações.
+- **`Ctrl+Shift+F`** mostra ou oculta o contador durante o jogo. Se você programa no VS Code, no Visual Studio ou em IDEs da JetBrains, saiba que esse atalho é o mesmo do "Localizar nos arquivos" deles. Nesse caso, troque o atalho nas configurações.
 
-## Dica importante: use "janela sem bordas"
+### Configurações
 
-O contador só aparece por cima de jogos em **modo janela** ou **janela sem bordas** (também chamado de "tela cheia em janela" / "borderless"). Em **tela cheia exclusiva** o Windows não deixa outras janelas aparecerem por cima. Se o contador sumir no jogo, troque o modo de vídeo nas opções do jogo.
+<img src="docs/images/configuracoes.png" alt="Janela de configurações do Contador de FPS" width="600">
 
-Navegadores e apps Electron são medidos pelo processo de GPU deles.
+Nas configurações você escolhe:
+
+- o canto da tela;
+- o tamanho (pequeno, médio ou grande);
+- a opacidade do fundo;
+- o que aparece: tempo de quadro, 1% low, mini gráfico e nome do jogo;
+- as cores por FPS;
+- se o contador some quando não há jogo aberto;
+- o atalho.
+
+A prévia ao lado mostra o resultado na hora, e tudo é salvo automaticamente.
 
 ## Problemas comuns
 
-- **Mostra "—" ou "aguardando jogo"**: nenhum jogo foi detectado ainda. Abra o jogo e deixe alguns segundos. Confirme que o programa está rodando como administrador.
-- **Mostra "sem quadros"**: o programa achou o processo, mas não chegam eventos de quadros. Costuma ser tela cheia exclusiva (veja acima) ou um jogo que usa uma API gráfica não suportada.
-- **Mostra "captura parada"** (e a dica do ícone da bandeja diz "Contador de FPS — captura parada"): a captura dos eventos de quadros parou (por exemplo, outro programa encerrou a sessão ETW). O contador tenta reiniciar sozinho (depois de 1 s, 2 s, 5 s, 10 s e então a cada 30 s) e avisa "Captura retomada." quando volta. Para tentar na hora, use **Reiniciar captura** no menu do ícone da bandeja.
-- **O ícone da bandeja sumiu**: abra o `FpsCounter.exe` de novo; o ícone volta e as configurações abrem.
-- **O atalho não funciona / "atalho em uso"**: outro programa já usa essa combinação. Escolha outra nas configurações.
-- **Modo diagnóstico**: rode `FpsCounter.exe --probe` (pode ser com o contador aberto). Durante 10 segundos ele conta os eventos recebidos, grava o resultado em `%AppData%\FpsCounter\probe.txt` e avisa quando termina. Esse arquivo ajuda a descobrir por que um jogo não é detectado.
+- **Aparece "aguardando jogo":** nenhum jogo foi detectado. Clique no jogo para ele ficar na frente e espere alguns segundos.
+- **Aparece "sem quadros":** o programa achou o jogo, mas não recebe os quadros dele. Quase sempre o jogo está em tela cheia exclusiva; mude para janela sem bordas.
+- **O contador não aparece por cima do jogo:** também é tela cheia exclusiva. Mude para janela sem bordas.
+- **Aparece "captura parada":** a leitura dos quadros foi interrompida. O programa tenta voltar sozinho em poucos segundos. Para tentar na hora, use **Reiniciar captura** no menu do ícone.
+- **O ícone da bandeja sumiu:** abra o Contador de FPS de novo pelo atalho. O ícone volta e as configurações abrem.
+- **O atalho não funciona ou aparece "atalho em uso":** outro programa já usa essa combinação de teclas. Escolha outra nas configurações.
+- **Um jogo específico não é detectado:** rode `FpsCounter.exe --probe` (pode ser com o contador aberto e o jogo rodando). Durante 10 segundos ele conta os quadros recebidos e salva o resultado em `%AppData%\FpsCounter\probe.txt`. Esse arquivo ajuda a descobrir o problema.
 
-## Como compilar
+## Como desinstalar
 
-Requisitos: **.NET SDK 11** e Windows.
+Abra **Configurações > Aplicativos** do Windows (ou "Adicionar ou remover programas"), escolha **Contador de FPS** e clique em **Desinstalar**. O desinstalador remove:
+
+- o programa;
+- os atalhos;
+- a inicialização com o Windows.
+
+No fim, ele pergunta se você também quer apagar suas configurações. A resposta padrão é **Não**.
+
+---
+
+## Para desenvolvedores
+
+### Versão sem instalador
+
+`publish.ps1` gera um `dist\FpsCounter.exe` único, que roda de qualquer pasta. Ele exige o [.NET 11 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/11.0) instalado. Só uma cópia roda por vez; abrir de novo traz o ícone de volta e abre as configurações. As configurações ficam em `%AppData%\FpsCounter\settings.json`.
+
+### Como funciona
+
+A captura usa ETW em tempo real com os eventos de apresentação de quadros de três provedores:
+
+- DXGI (ids 42 e 55);
+- D3D9 (id 1);
+- DxgKrnl (id 184).
+
+Os eventos do DxgKrnl de um processo são ignorados depois que ele emite eventos de DXGI ou D3D9, para não contar o mesmo quadro duas vezes. O processo medido é o da janela em primeiro plano. Se esse processo não apresenta quadros, o programa procura um processo filho que apresente, como o processo de GPU do Chromium.
+
+### Como compilar
+
+Requisitos: **.NET SDK 11** e Windows. Para o instalador, também o **NSIS 3** (`makensis`, normalmente em `C:\Program Files (x86)\NSIS`).
 
 ```powershell
-dotnet test          # roda os testes
-.\publish.ps1        # gera dist\FpsCounter.exe
-.\build-installer.ps1  # gera dist\Setup-ContadorFPS-1.0.0.exe
+dotnet test              # roda os testes
+.\publish.ps1            # gera dist\FpsCounter.exe
+.\build-installer.ps1    # gera dist\Setup-ContadorFPS-1.0.0.exe
 ```
 
-O `build-installer.ps1` precisa do **NSIS 3** (`makensis`, normalmente em `C:\Program Files (x86)\NSIS`). Ele publica o app com o .NET embutido (uma pasta de arquivos, não um exe único, porque o WPF não carrega de dentro de um exe único) em `dist\installer-app\` e monta o instalador a partir de `installer\installer.nsi`. O ícone do app (`src\FpsCounter\Assets\app.ico`) vem do mesmo desenho do ícone da bandeja; para regerá-lo, rode `FPS_WRITE_ICON=1 dotnet test --filter AppIconTests` (no PowerShell: `$env:FPS_WRITE_ICON=1`).
+O `build-installer.ps1` publica o app com o .NET embutido em `dist\installer-app\` e monta o instalador a partir de `installer\installer.nsi`. A publicação gera uma pasta de arquivos, não um exe único, porque o WPF não carrega de dentro de um exe único.
 
-O `publish.ps1` gera um único arquivo `dist\FpsCounter.exe` (a pasta `dist` não vai para o git) e nenhum outro arquivo de programa: não há `.pdb` nem DLLs ao lado, e o exe não extrai arquivos para a pasta temporária ao abrir.
+O ícone (`src\FpsCounter\Assets\app.ico`) é gerado a partir do mesmo desenho do ícone da bandeja. Para regerá-lo, rode `FPS_WRITE_ICON=1 dotnet test --filter AppIconTests`; no PowerShell, defina antes `$env:FPS_WRITE_ICON=1`.
