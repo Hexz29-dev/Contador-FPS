@@ -41,7 +41,8 @@ public sealed class AppSettings
             OkFpsMin = 30;
         }
 
-        if (HotkeyKey == Key.None)
+        // Arquivo editado à mão: mesmas regras da janela (Ctrl/Alt, combinações reservadas).
+        if (!HotkeyRules.IsValid(HotkeyModifiers, HotkeyKey))
         {
             HotkeyKey = DefaultHotkeyKey;
             HotkeyModifiers = DefaultHotkeyModifiers;

@@ -22,8 +22,6 @@ namespace FpsCounter.Settings;
 public partial class SettingsWindow : Window
 {
     internal const string HotkeyInUseMessage = "Esse atalho já está em uso por outro programa.";
-    internal const string HotkeyNeedsModifierMessage = "Inclua Ctrl ou Alt na combinação.";
-    internal const string HotkeyReservedMessage = "Essa combinação é reservada pelo Windows.";
     internal const string ThresholdCaption = "Verde, amarelo ou vermelho conforme os limites abaixo.";
     private const string HotkeyIdleMessage = "Clique na caixa e pressione as teclas.";
     private const string HotkeyRecordingMessage = "Pressione a nova combinação (Esc cancela).";
@@ -345,9 +343,6 @@ public partial class SettingsWindow : Window
 
     // ─────────────────────────────── atalho ───────────────────────────────
 
-    private static bool IsModifierKey(Key k) => k is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
-        or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin;
-
     private void OnHotkeyKeyDown(object sender, KeyEventArgs e)
     {
         Key key = e.Key switch
@@ -368,7 +363,7 @@ public partial class SettingsWindow : Window
             Keyboard.ClearFocus();
             return;
         }
-        if (IsModifierKey(key))
+        if (HotkeyRules.IsModifierKey(key))
         {
             _heldModifiers = mods;
             _hotkeyRejection = null;
@@ -386,19 +381,6 @@ public partial class SettingsWindow : Window
         UpdateHotkeyView();
     }
 
-    /// <summary>Por que a combinação não serve como atalho global, ou <c>null</c> se serve.</summary>
-    internal static string? HotkeyProblem(ModifierKeys mods, Key key)
-    {
-        // Sem Ctrl/Alt (ex.: Shift+A), o atalho roubaria a digitação normal em todo o sistema.
-        if ((mods & (ModifierKeys.Control | ModifierKeys.Alt)) == 0) return HotkeyNeedsModifierMessage;
-        bool reserved = (mods, key) is
-            (ModifierKeys.Alt, Key.F4) or (ModifierKeys.Alt, Key.Tab) or (ModifierKeys.Alt | ModifierKeys.Shift, Key.Tab)
-            or (ModifierKeys.Alt, Key.Escape) or (ModifierKeys.Alt, Key.Space)
-            or (ModifierKeys.Control, Key.Escape) or (ModifierKeys.Control | ModifierKeys.Shift, Key.Escape)
-            or (ModifierKeys.Control | ModifierKeys.Alt, Key.Delete);
-        return reserved ? HotkeyReservedMessage : null;
-    }
-
     /// <summary>
     /// Trata uma combinação pressionada na caixa. Exige Ctrl ou Alt e recusa atalhos do Windows.
     /// Retorna <c>true</c> se a combinação foi aceita e enviada ao app.
@@ -406,13 +388,15 @@ public partial class SettingsWindow : Window
     internal bool TryCaptureHotkey(ModifierKeys mods, Key key)
     {
         _heldModifiers = null;
-        if (key == Key.None || IsModifierKey(key)) return false;
-        if (HotkeyProblem(mods, key) is { } problem)
+        if (key == Key.None || HotkeyRules.IsModifierKey(key)) return false;
+        if (HotkeyRules.Problem(mods, key) is { } problem)
         {
             _hotkeyRejection = problem;
             UpdateHotkeyView();
             return false;
         }
+        // Demais casos que Normalize trocaria pelo padrão (tecla fora do enum etc.): só ignora.
+        if (!HotkeyRules.IsValid(mods, key)) return false;
 
         _hotkeyRejection = null;
         var previous = (_draft.HotkeyModifiers, _draft.HotkeyKey);
@@ -510,9 +494,16 @@ public partial class SettingsWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
-        _previewTimer.Stop();
-        FlushPendingChanges(); // opacidade/limites ainda não entregues
-        EndHotkeyRecording();
+        try
+        {
+            _previewTimer.Stop();
+            FlushPendingChanges(); // opacidade/limites ainda não entregues
+        }
+        finally
+        {
+            // Mesmo se a última entrega falhar, o atalho global não pode ficar suspenso.
+            EndHotkeyRecording();
+        }
     }
 
     // ─────────────────────────────── visual derivado ───────────────────────────────

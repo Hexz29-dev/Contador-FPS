@@ -192,8 +192,8 @@ public class SettingsWindowTests
 
             Assert.False(w.TryCaptureHotkey(mods, key));
             Assert.Empty(app.Calls);
-            Assert.True(w.HotkeyMessage.Text is SettingsWindow.HotkeyNeedsModifierMessage
-                or SettingsWindow.HotkeyReservedMessage, w.HotkeyMessage.Text);
+            Assert.True(w.HotkeyMessage.Text is HotkeyRules.NeedsModifierMessage
+                or HotkeyRules.ReservedMessage, w.HotkeyMessage.Text);
             Assert.Equal(["Ctrl", "Shift", "F"], KeyCapTexts(w)); // continua mostrando o atual
         });
     }
