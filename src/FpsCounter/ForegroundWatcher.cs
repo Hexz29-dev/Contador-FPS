@@ -8,6 +8,9 @@ public static class ForegroundWatcher
 {
     private static readonly Dictionary<int, string> NameCache = new();
 
+    /// <summary>Descarta nomes em cache (chamar ao trocar de PID, por causa de reuso de PID).</summary>
+    public static void ClearCache() => NameCache.Clear();
+
     public static (int Pid, IntPtr Hwnd) Current()
     {
         var hwnd = Win32.GetForegroundWindow();

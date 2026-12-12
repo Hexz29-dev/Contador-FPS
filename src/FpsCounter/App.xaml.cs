@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -21,6 +22,8 @@ public partial class App : Application
     private DateTime _lastPrune = DateTime.UtcNow;
     private bool _overlayPlaced;
     private bool _cleanedUp;
+    private int _tickFailures;
+    private int _lastPid;
 
     public AppSettings Settings { get; private set; } = new();
 
@@ -28,6 +31,25 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        DispatcherUnhandledException += (_, args) =>
+        {
+            Cleanup();
+            Debug.WriteLine(args.Exception);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, _) => Cleanup();
+
+        try { StartApp(e); }
+        catch (Exception ex)
+        {
+            Cleanup();
+            MessageBox.Show("Falha ao iniciar o Contador de FPS: " + ex.Message,
+                "Contador de FPS", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown();
+        }
+    }
+
+    private void StartApp(StartupEventArgs e)
+    {
         if (e.Args.Contains("--probe"))
         {
             var path = Path.Combine(
@@ -71,7 +93,7 @@ public partial class App : Application
         _tray = new TrayIcon();
         _tray.ToggleRequested += ToggleOverlay;
         _tray.SettingsRequested += OnSettingsRequested;
-        _tray.ExitRequested += ExitApp;
+        _tray.ExitRequested += () => Dispatcher.BeginInvoke(ExitApp);
 
         _hotkey = new GlobalHotkey();
         _hotkey.Pressed += ToggleOverlay;
@@ -154,6 +176,11 @@ public partial class App : Application
             }
 
             var (pid, hwnd) = ForegroundWatcher.Current();
+            if (pid != _lastPid)
+            {
+                _lastPid = pid;
+                ForegroundWatcher.ClearCache();
+            }
             var own = pid == Environment.ProcessId;
             StatsSnapshot? snap = pid == 0 || own ? null : _tracker.GetSnapshot(pid, nowMs);
             var name = snap == null ? null : ForegroundWatcher.ProcessName(pid);
@@ -178,9 +205,12 @@ public partial class App : Application
                 _overlayPlaced = true;
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Um tick com falha não pode derrubar o aplicativo.
+            Debug.WriteLine(ex);
+            if (++_tickFailures == 20)
+                _tray?.ShowWarning("O contador está com falhas repetidas ao atualizar.");
         }
     }
 
@@ -206,12 +236,19 @@ public partial class App : Application
     {
         if (_cleanedUp) return;
         _cleanedUp = true;
-        _timer?.Stop();
-        if (_capture != null) _capture.Stopped -= OnCaptureStopped;
-        _hotkey?.Dispose();
-        _tray?.Dispose();
-        _overlay?.Close();
-        _capture?.Dispose();
-        _mutex?.Dispose();
+        // Captura primeiro: a sessão ETW precisa terminar mesmo se outro passo falhar.
+        Try(() => { if (_capture != null) _capture.Stopped -= OnCaptureStopped; });
+        Try(() => _capture?.Dispose());
+        Try(() => _timer?.Stop());
+        Try(() => _hotkey?.Dispose());
+        Try(() => _tray?.Dispose());
+        Try(() => _overlay?.Close());
+        Try(() => _mutex?.Dispose());
+    }
+
+    private static void Try(Action a)
+    {
+        try { a(); }
+        catch (Exception ex) { Debug.WriteLine(ex); }
     }
 }
