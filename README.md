@@ -30,7 +30,7 @@ O contador é transparente aos cliques: o mouse passa direto por ele, então ele
 
 ## Instalação
 
-1. Baixe `Setup-ContadorFPS-1.0.0.exe` e dê dois cliques nele.
+1. Na [página de download](https://github.com/Hexz29-dev/Contador-FPS/releases/latest), baixe o arquivo `Setup-ContadorFPS-1.0.0.exe` e dê dois cliques nele.
 2. Se aparecer o aviso do SmartScreen, clique em **Mais informações** e depois em **Executar assim mesmo**.
 3. Aceite o pedido de administrador e siga o assistente. A pasta padrão é `C:\Program Files\Contador de FPS`.
 4. Na etapa **Componentes** há duas opções, ambas já marcadas:
