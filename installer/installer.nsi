@@ -21,11 +21,12 @@ Unicode true
 
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "LogicLib.nsh"
+!include "Sections.nsh"
 
 Name "${APP_NAME}"
 OutFile "${OUTFILE}"
 InstallDir "$PROGRAMFILES64\${APP_NAME}"
-InstallDirRegKey HKLM "Software\ContadorDeFPS" "InstallDir"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 ShowInstDetails show
@@ -56,14 +57,6 @@ VIAddVersionKey /LANG=1046 "ProductVersion" "${VERSION}"
 
 !insertmacro MUI_LANGUAGE "PortugueseBR"
 
-Function .onInit
-  SetRegView 64
-FunctionEnd
-
-Function un.onInit
-  SetRegView 64
-FunctionEnd
-
 Function LaunchApp
   Exec '"$INSTDIR\${APP_EXE}"'
 FunctionEnd
@@ -75,12 +68,12 @@ Section "${APP_NAME}" SecMain
 
   ; Atualizacao por cima: fecha o app se estiver rodando.
   DetailPrint "Fechando o ${APP_NAME}, se estiver aberto..."
-  nsExec::ExecToLog 'taskkill /IM "${APP_EXE}" /F'
+  nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /IM "${APP_EXE}" /F'
   Pop $0
   Sleep 1000
 
   ; Remove a tarefa e o atalho antigos; as secoes opcionais recriam o que foi escolhido.
-  nsExec::ExecToLog 'schtasks /Delete /TN "${APP_NAME}" /F'
+  nsExec::ExecToLog '"$SYSDIR\schtasks.exe" /Delete /TN "${APP_NAME}" /F'
   Pop $0
   Delete "$DESKTOP\${APP_NAME}.lnk"
 
@@ -102,26 +95,65 @@ Section "${APP_NAME}" SecMain
   WriteRegDWORD HKLM "${UNINST_KEY}" "EstimatedSize" ${APP_SIZE_KB}
   WriteRegDWORD HKLM "${UNINST_KEY}" "NoModify" 1
   WriteRegDWORD HKLM "${UNINST_KEY}" "NoRepair" 1
+  WriteRegDWORD HKLM "Software\ContadorDeFPS" "Desktop" 0
+  WriteRegDWORD HKLM "Software\ContadorDeFPS" "Startup" 0
 SectionEnd
 
 Section "Atalho na Área de Trabalho" SecDesktop
   SetShellVarContext all
   CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
+  WriteRegDWORD HKLM "Software\ContadorDeFPS" "Desktop" 1
 SectionEnd
 
 Section "Iniciar com o Windows" SecStartup
+  SetRegView 64
+  ; Por seguranca, a tarefa elevada so e criada se o programa estiver em Arquivos de Programas.
+  StrLen $1 "$PROGRAMFILES64\"
+  StrCpy $2 "$INSTDIR" $1
+  ${If} "$2" != "$PROGRAMFILES64\"
+    MessageBox MB_OK|MB_ICONEXCLAMATION "A opção 'Iniciar com o Windows' só é permitida quando o programa é instalado em Arquivos de Programas, por segurança. Ela será desativada." /SD IDOK
+    Goto startup_done
+  ${EndIf}
   ; Tarefa agendada elevada (sem UAC a cada login); detalhes em register-task.ps1.
   InitPluginsDir
   File "/oname=$PLUGINSDIR\register-task.ps1" "register-task.ps1"
   ${DisableX64FSRedirection}
-  nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\register-task.ps1" -Exe "$INSTDIR\${APP_EXE}"'
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\register-task.ps1" -Exe "$INSTDIR\${APP_EXE}"'
   Pop $0
   ${EnableX64FSRedirection}
   ${If} $0 != 0
     DetailPrint "Não foi possível criar a tarefa de inicialização (código $0)."
     MessageBox MB_OK|MB_ICONEXCLAMATION "Não foi possível configurar o início com o Windows. O programa foi instalado normalmente." /SD IDOK
+  ${Else}
+    WriteRegDWORD HKLM "Software\ContadorDeFPS" "Startup" 1
   ${EndIf}
+  startup_done:
 SectionEnd
+
+Function .onInit
+  SetRegView 64
+  ReadRegStr $0 HKLM "Software\ContadorDeFPS" "InstallDir"
+  ${If} $0 != ""
+    StrCpy $INSTDIR $0
+    ; Atualizacao: mantem as escolhas da instalacao anterior.
+    ClearErrors
+    ReadRegDWORD $1 HKLM "Software\ContadorDeFPS" "Desktop"
+    ${IfNot} ${Errors}
+    ${AndIf} $1 = 0
+      !insertmacro UnselectSection ${SecDesktop}
+    ${EndIf}
+    ClearErrors
+    ReadRegDWORD $1 HKLM "Software\ContadorDeFPS" "Startup"
+    ${IfNot} ${Errors}
+    ${AndIf} $1 = 0
+      !insertmacro UnselectSection ${SecStartup}
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
+Function un.onInit
+  SetRegView 64
+FunctionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "O programa e o atalho no Menu Iniciar."
@@ -134,11 +166,11 @@ Section "Uninstall"
   SetShellVarContext all
 
   DetailPrint "Fechando o ${APP_NAME}, se estiver aberto..."
-  nsExec::ExecToLog 'taskkill /IM "${APP_EXE}" /F'
+  nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /IM "${APP_EXE}" /F'
   Pop $0
   Sleep 1000
 
-  nsExec::ExecToLog 'schtasks /Delete /TN "${APP_NAME}" /F'
+  nsExec::ExecToLog '"$SYSDIR\schtasks.exe" /Delete /TN "${APP_NAME}" /F'
   Pop $0
 
   Delete "$INSTDIR\${APP_EXE}"

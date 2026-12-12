@@ -2,7 +2,15 @@
 param([Parameter(Mandatory = $true)][string]$Exe)
 $ErrorActionPreference = 'Stop'
 
-$user      = "$env:USERDOMAIN\$env:USERNAME"
+# Usuario interativo = dono do explorer.exe na sessao atual (o instalador pode estar elevado com outra conta).
+$user = "$env:USERDOMAIN\$env:USERNAME"
+try {
+    $sid = (Get-Process -Id $PID).SessionId
+    $owner = Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" |
+        Where-Object { $_.SessionId -eq $sid } | Select-Object -First 1 |
+        ForEach-Object { Invoke-CimMethod -InputObject $_ -MethodName GetOwner }
+    if ($owner -and $owner.User) { $user = "$($owner.Domain)\$($owner.User)" }
+} catch { }
 $name      = 'Contador de FPS'
 $action    = New-ScheduledTaskAction -Execute $Exe -WorkingDirectory (Split-Path -Parent $Exe)
 $trigger   = New-ScheduledTaskTrigger -AtLogOn -User $user

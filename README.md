@@ -20,6 +20,8 @@ A forma mais fácil: use o instalador. Ele já traz o .NET embutido, então **n�
    - **Iniciar com o Windows** (marcado por padrão): o contador abre sozinho cerca de 10 segundos depois que você entra no Windows, já como administrador e **sem pedir o UAC** a cada login. Se não quiser isso, desmarque a caixa.
 5. Na última tela, deixe marcado **Abrir o Contador de FPS agora** para já começar a usar.
 
+Se o Windows pedir a senha de outra conta de administrador, o "Abrir agora" e a pergunta sobre remover as configurações (ao desinstalar) valem para a conta que autorizou a instalação. A inicialização com o Windows vale para a conta que está usando o Windows, e só é oferecida quando o programa fica em Arquivos de Programas.
+
 Para atualizar, é só rodar um Setup mais novo por cima: o instalador fecha o programa, troca os arquivos e mantém suas configurações.
 
 **Como desinstalar:** abra **Configurações > Aplicativos** (ou "Adicionar ou remover programas"), escolha **Contador de FPS** e clique em **Desinstalar**. O desinstalador fecha o programa, remove os arquivos, os atalhos e a inicialização com o Windows, e pergunta se você também quer apagar as configurações salvas (o padrão é **Não**).
