@@ -55,15 +55,52 @@ public sealed class GlobalHotkey : IDisposable
 
     /// <summary>Texto para exibir, ex.: "Ctrl+Shift+F".</summary>
     public static string Describe(ModifierKeys modifiers, Key key)
+        => string.Join("+", Parts(modifiers, key));
+
+    /// <summary>Partes do atalho na ordem de exibição, ex.: ["Ctrl", "Shift", "F"].</summary>
+    public static List<string> Parts(ModifierKeys modifiers, Key? key)
     {
-        var parts = new List<string>();
+        var parts = new List<string>(5);
         if (modifiers.HasFlag(ModifierKeys.Control)) parts.Add("Ctrl");
         if (modifiers.HasFlag(ModifierKeys.Alt)) parts.Add("Alt");
         if (modifiers.HasFlag(ModifierKeys.Shift)) parts.Add("Shift");
         if (modifiers.HasFlag(ModifierKeys.Windows)) parts.Add("Win");
-        parts.Add(key.ToString());
-        return string.Join("+", parts);
+        if (key is { } k) parts.Add(KeyLabel(k));
+        return parts;
     }
+
+    /// <summary>Nome curto e legível da tecla ("1" em vez de "D1", "PgDn" em vez de "Next").</summary>
+    public static string KeyLabel(Key key) => key switch
+    {
+        >= Key.D0 and <= Key.D9 => ((char)('0' + (key - Key.D0))).ToString(),
+        >= Key.NumPad0 and <= Key.NumPad9 => "Num " + (key - Key.NumPad0),
+        Key.Multiply => "Num *",
+        Key.Add => "Num +",
+        Key.Subtract => "Num -",
+        Key.Divide => "Num /",
+        Key.Decimal => "Num .",
+        Key.Return => "Enter",
+        Key.Escape => "Esc",
+        Key.Space => "Espaço",
+        Key.Back => "Backspace",
+        Key.Delete => "Del",
+        Key.Insert => "Ins",
+        Key.PageUp => "PgUp",
+        Key.PageDown => "PgDn",
+        Key.Left => "←",
+        Key.Right => "→",
+        Key.Up => "↑",
+        Key.Down => "↓",
+        Key.Capital => "Caps Lock",
+        Key.Scroll => "Scroll Lock",
+        Key.Pause => "Pause",
+        Key.Snapshot => "PrtSc",
+        Key.OemMinus => "-",
+        Key.OemPlus => "=",
+        Key.OemComma => ",",
+        Key.OemPeriod => ".",
+        _ => key.ToString(),
+    };
 
     public void Dispose()
     {

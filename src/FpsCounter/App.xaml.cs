@@ -18,6 +18,7 @@ public partial class App : Application
     private OverlayWindow? _overlay;
     private TrayIcon? _tray;
     private GlobalHotkey? _hotkey;
+    private SettingsWindow? _settingsWindow;
     private DispatcherTimer? _timer;
     private DateTime _lastPrune = DateTime.UtcNow;
     private bool _overlayPlaced;
@@ -142,7 +143,25 @@ public partial class App : Application
 
     private void OnSettingsRequested()
     {
-        // Task 7: abrir a janela de configurações.
+        if (_cleanedUp) return;
+        if (_settingsWindow != null)
+        {
+            if (_settingsWindow.WindowState == WindowState.Minimized)
+                _settingsWindow.WindowState = WindowState.Normal;
+            _settingsWindow.Activate();
+            return;
+        }
+
+        // A janela trabalha numa cópia. "Mostrar/ocultar" é do atalho/bandeja, não da janela:
+        // preserva o estado atual para uma alteração na janela não reexibir o mostrador.
+        _settingsWindow = new SettingsWindow(Settings.Clone(), s =>
+        {
+            s.OverlayVisible = Settings.OverlayVisible;
+            return ApplySettings(s);
+        });
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
     }
 
     private void OnCaptureStopped(string message)
@@ -239,6 +258,8 @@ public partial class App : Application
         // Captura primeiro: a sessão ETW precisa terminar mesmo se outro passo falhar.
         Try(() => { if (_capture != null) _capture.Stopped -= OnCaptureStopped; });
         Try(() => _capture?.Dispose());
+        // Antes do atalho: fechar a janela pode entregar uma última alteração (opacidade pendente).
+        Try(() => _settingsWindow?.Close());
         Try(() => _timer?.Stop());
         Try(() => _hotkey?.Dispose());
         Try(() => _tray?.Dispose());

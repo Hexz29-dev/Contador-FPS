@@ -106,6 +106,27 @@ public class OverlayCardRenderTests
         });
     }
 
+    [Fact]
+    public void No_data_hint_stays_visible_with_detail_toggles_off()
+    {
+        RunSta(() =>
+        {
+            var card = new OverlayCard();
+            card.ApplySettings(Settings(minimal: true)); // sem tempo de quadro e sem 1% low
+
+            card.ShowData(new OverlayData(null, null));
+            Assert.Equal(Visibility.Visible, card.DetailText.Visibility);
+            Assert.Equal("aguardando jogo", card.DetailText.Text);
+
+            card.ShowData(Data(60, 1));
+            Assert.Equal(Visibility.Collapsed, card.DetailText.Visibility);
+
+            card.ShowData(new OverlayData(new StatsSnapshot(0, 0, 0, [], false), "x"));
+            Assert.Equal(Visibility.Visible, card.DetailText.Visibility);
+            Assert.Equal("sem quadros", card.DetailText.Text);
+        });
+    }
+
     private static AppSettings Settings(
         OverlaySize size = OverlaySize.Medium, bool processName = false, bool colorByFps = true,
         bool minimal = false, double opacity = 0.55, Corner position = Corner.TopLeft) => new()

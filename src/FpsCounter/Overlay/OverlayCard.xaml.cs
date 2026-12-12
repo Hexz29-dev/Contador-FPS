@@ -91,8 +91,6 @@ public partial class OverlayCard : UserControl
         Graph.Visibility = _showGraph ? Visibility.Visible : Visibility.Collapsed;
         Graph.SetReference(_goodFpsMin > 0 ? 1000.0 / _goodFpsMin : 0, ReferencePen);
 
-        DetailText.Visibility = _showFrameTime || _showOnePercentLow ? Visibility.Visible : Visibility.Collapsed;
-
         // Reescreve tudo com as novas opções.
         _shownFps = _shownFrameTimeTenths = _shownLow = _shownLevel = int.MinValue;
         _forceRefresh = true;
@@ -126,12 +124,15 @@ public partial class OverlayCard : UserControl
                 Graph.SetData([]);
             }
             // Dica em vez de "— ms · 1% —": diz ao usuário o que está acontecendo.
+            // Visível mesmo com "Tempo de quadro" e "1% low" desligados.
             string hint = d.Stats is null ? NoGameHint : NoFramesHint;
             if (!ReferenceEquals(DetailText.Text, hint)) DetailText.Text = hint;
+            SetDetailVisible(true);
             return;
         }
 
         _shownHasData = true;
+        SetDetailVisible(_showFrameTime || _showOnePercentLow);
 
         int fps = ToInt(st.Fps);
         if (fps != _shownFps)
@@ -164,6 +165,12 @@ public partial class OverlayCard : UserControl
 
         if (_showGraph)
             Graph.SetData(st.History ?? []);
+    }
+
+    private void SetDetailVisible(bool visible)
+    {
+        var v = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (DetailText.Visibility != v) DetailText.Visibility = v;
     }
 
     /// <summary>"6.9 ms · 1% 118" (partes conforme as opções; vazio se ambas desligadas).</summary>
