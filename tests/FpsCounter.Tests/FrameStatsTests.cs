@@ -80,4 +80,20 @@ public class FrameStatsTests
         Assert.Equal(1, snap.Fps);
         Assert.Equal(0, snap.FrameTimeMs);
     }
+
+    [Fact]
+    public void Ring_buffer_wraparound_and_empty_case()
+    {
+        var s = new FrameStats(8);
+        var empty = s.GetSnapshot(0);
+        Assert.False(empty.HasData);
+        Assert.Equal(double.NegativeInfinity, s.LastFrameMs);
+
+        Feed(s, 0, 10, 20); // 0..190, only the last 8 retained
+        Assert.Equal(190, s.LastFrameMs);
+        var snap = s.GetSnapshot(190);
+        Assert.Equal(8, snap.Fps);
+        Assert.Equal(7, snap.History.Length);
+        Assert.All(snap.History, v => Assert.Equal(10f, v));
+    }
 }
