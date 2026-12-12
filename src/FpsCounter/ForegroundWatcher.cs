@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using FpsCounter.Overlay;
+using FpsCounter.Stats;
 
 namespace FpsCounter;
 
@@ -45,21 +46,59 @@ public static class ForegroundWatcher
     public static int ParentPid(int pid)
     {
         if (ParentCache.TryGetValue(pid, out var cached)) return cached;
-        var parent = 0;
-        var h = Win32.OpenProcess(Win32.PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)pid);
-        if (h != IntPtr.Zero)
-        {
-            try
-            {
-                var info = new Win32.PROCESS_BASIC_INFORMATION();
-                if (Win32.NtQueryInformationProcess(h, 0, ref info, System.Runtime.InteropServices.Marshal.SizeOf<Win32.PROCESS_BASIC_INFORMATION>(), out _) == 0)
-                    parent = (int)info.InheritedFromUniqueProcessId;
-            }
-            finally { Win32.CloseHandle(h); }
-        }
+        var parent = QueryParent(pid);
         if (ParentCache.Count > 256) ParentCache.Clear();
         ParentCache[pid] = parent;
         return parent;
+    }
+
+    private static int QueryParent(int pid)
+    {
+        var h = Win32.OpenProcess(Win32.PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)pid);
+        if (h == IntPtr.Zero) return 0;
+        try
+        {
+            var info = new Win32.PROCESS_BASIC_INFORMATION();
+            if (Win32.NtQueryInformationProcess(h, 0, ref info,
+                    System.Runtime.InteropServices.Marshal.SizeOf<Win32.PROCESS_BASIC_INFORMATION>(), out _) != 0)
+                return 0;
+            var parent = (int)info.InheritedFromUniqueProcessId;
+            if (parent <= 0) return 0;
+            // Protecao contra reuso de PID: o pai tem de ter sido criado antes do filho.
+            var ph = Win32.OpenProcess(Win32.PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)parent);
+            if (ph == IntPtr.Zero) return 0;
+            try
+            {
+                if (!Win32.GetProcessTimes(h, out var childCreated, out _, out _, out _)
+                    || !Win32.GetProcessTimes(ph, out var parentCreated, out _, out _, out _))
+                    return 0;
+                return parentCreated <= childCreated ? parent : 0;
+            }
+            finally { Win32.CloseHandle(ph); }
+        }
+        finally { Win32.CloseHandle(h); }
+    }
+
+    /// <summary>
+    /// Escolhe o snapshot a exibir: o do PID em primeiro plano; se ele nao tem dados, o do filho ativo
+    /// que apresenta (Chromium/Electron). Retorna tambem o PID que apresenta.
+    /// </summary>
+    internal static (StatsSnapshot? Snap, int PresentingPid) ChooseSnapshot(
+        int foregroundPid, int ownPid, FrameTracker tracker, double nowMs, Func<int, int> parentOf)
+    {
+        if (foregroundPid <= 0 || foregroundPid == ownPid) return (null, foregroundPid);
+        var snap = tracker.GetSnapshot(foregroundPid, nowMs);
+        if (snap is { HasData: true }) return (snap, foregroundPid);
+
+        Span<int> pids = stackalloc int[64];
+        var n = tracker.CopyActivePids(pids);
+        Span<(int Pid, double Fps)> active = stackalloc (int, double)[n];
+        var count = 0;
+        for (var i = 0; i < n; i++)
+            if (tracker.GetSnapshot(pids[i], nowMs) is { HasData: true } s)
+                active[count++] = (pids[i], s.Fps);
+        var presenting = ResolvePresentingPid(foregroundPid, active[..count], parentOf);
+        return presenting == foregroundPid ? (snap, foregroundPid) : (tracker.GetSnapshot(presenting, nowMs), presenting);
     }
 
     /// <summary>
@@ -68,6 +107,7 @@ public static class ForegroundWatcher
     /// </summary>
     internal static int ResolvePresentingPid(int foregroundPid, ReadOnlySpan<(int Pid, double Fps)> active, Func<int, int> parentOf)
     {
+        if (foregroundPid <= 0) return foregroundPid;
         foreach (var a in active)
             if (a.Pid == foregroundPid) return foregroundPid;
         var best = foregroundPid;

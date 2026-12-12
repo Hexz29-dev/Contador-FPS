@@ -30,8 +30,8 @@ internal sealed class StreamClock
     public double Now(long nowTicks)
     {
         if (Volatile.Read(ref _hasEvent) == 0) return 0;
-        var arrival = Volatile.Read(ref _arrivalTicks);
         var latest = BitConverter.Int64BitsToDouble(Volatile.Read(ref _latestBits));
+        var arrival = Volatile.Read(ref _arrivalTicks);
         var sinceMs = (nowTicks - arrival) * 1000.0 / Stopwatch.Frequency;
         return latest + Math.Max(0, sinceMs - GraceMs);
     }

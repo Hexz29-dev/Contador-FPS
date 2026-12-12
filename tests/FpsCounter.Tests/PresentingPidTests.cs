@@ -33,4 +33,29 @@ public class PresentingPidTests
         var active = new (int, double)[] { (201, 60) };
         Assert.Equal(100, ForegroundWatcher.ResolvePresentingPid(100, active, Parent));
     }
+
+    [Fact]
+    public void Invalid_foreground_pid_never_matches_unknown_parents()
+    {
+        var active = new (int, double)[] { (101, 60) };
+        Assert.Equal(0, ForegroundWatcher.ResolvePresentingPid(0, active, _ => 0));
+    }
+
+    [Fact]
+    public void ChooseSnapshot_uses_active_child_when_foreground_has_no_frames()
+    {
+        var t = new FpsCounter.Stats.FrameTracker();
+        for (int i = 0; i <= 60; i++) t.OnPresent(101, FpsCounter.Stats.PresentSource.Dxgi, i * 16.667);
+        var (snap, pid) = ForegroundWatcher.ChooseSnapshot(100, 1, t, 1000, Parent);
+        Assert.Equal(101, pid);
+        Assert.True(snap is { HasData: true });
+    }
+
+    [Fact]
+    public void ChooseSnapshot_own_process_or_no_child_yields_nothing()
+    {
+        var t = new FpsCounter.Stats.FrameTracker();
+        Assert.Null(ForegroundWatcher.ChooseSnapshot(1, 1, t, 0, Parent).Snap);
+        Assert.Null(ForegroundWatcher.ChooseSnapshot(100, 1, t, 0, Parent).Snap);
+    }
 }
