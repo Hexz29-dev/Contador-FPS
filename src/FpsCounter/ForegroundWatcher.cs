@@ -87,18 +87,19 @@ public static class ForegroundWatcher
         int foregroundPid, int ownPid, FrameTracker tracker, double nowMs, Func<int, int> parentOf)
     {
         if (foregroundPid <= 0 || foregroundPid == ownPid) return (null, foregroundPid);
-        var snap = tracker.GetSnapshot(foregroundPid, nowMs);
-        if (snap is { HasData: true }) return (snap, foregroundPid);
+        // Só um snapshot completo por chamada (o do PID escolhido); a escolha usa só o FPS.
+        if (tracker.GetFps(foregroundPid, nowMs) > 0)
+            return (tracker.GetSnapshot(foregroundPid, nowMs), foregroundPid);
 
         Span<int> pids = stackalloc int[64];
         var n = tracker.CopyActivePids(pids);
         Span<(int Pid, double Fps)> active = stackalloc (int, double)[n];
         var count = 0;
         for (var i = 0; i < n; i++)
-            if (tracker.GetSnapshot(pids[i], nowMs) is { HasData: true } s)
-                active[count++] = (pids[i], s.Fps);
+            if (tracker.GetFps(pids[i], nowMs) is var fps and > 0)
+                active[count++] = (pids[i], fps);
         var presenting = ResolvePresentingPid(foregroundPid, active[..count], parentOf);
-        return presenting == foregroundPid ? (snap, foregroundPid) : (tracker.GetSnapshot(presenting, nowMs), presenting);
+        return (tracker.GetSnapshot(presenting, nowMs), presenting);
     }
 
     /// <summary>

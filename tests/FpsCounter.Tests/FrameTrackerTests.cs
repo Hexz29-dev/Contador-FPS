@@ -63,4 +63,50 @@ public class FrameTrackerTests
         Span<int> two = stackalloc int[2];
         Assert.Equal(2, t.CopyActivePids(two));
     }
+    [Fact]
+    public void GetFps_counts_last_second_and_is_zero_for_unknown()
+    {
+        var t = new FrameTracker();
+        for (int i = 0; i <= 120; i++) t.OnPresent(3, PresentSource.Dxgi, i * 10.0); // 100 fps por 1,2 s
+        Assert.Equal(100, t.GetFps(3, 1200));
+        Assert.Equal(0, t.GetFps(3, 2201));
+        Assert.Equal(0, t.GetFps(99, 1200));
+    }
+
+    [Fact]
+    public void Kernel_to_runtime_switch_discards_kernel_frames()
+    {
+        var t = new FrameTracker();
+        for (int i = 0; i < 30; i++) t.OnPresent(8, PresentSource.DxgKrnl, i * 10.0);
+        t.OnPresent(8, PresentSource.Dxgi, 300);
+        Assert.Equal(1, t.GetFps(8, 300));
+    }
+
+    [Fact]
+    public void Clear_forgets_all_pids()
+    {
+        var t = new FrameTracker();
+        t.OnPresent(1, PresentSource.Dxgi, 100);
+        t.OnPresent(2, PresentSource.DxgKrnl, 100);
+        t.Clear();
+        Assert.Null(t.GetSnapshot(1, 100));
+        Span<int> pids = stackalloc int[4];
+        Assert.Equal(0, t.CopyActivePids(pids));
+        t.OnPresent(1, PresentSource.Dxgi, 5); // novo fluxo recomeça perto de zero
+        Assert.Equal(1, t.GetFps(1, 5));
+    }
+
+    [Fact]
+    public void Many_pids_snapshot_correctly_with_shared_scratch()
+    {
+        var t = new FrameTracker();
+        for (int pid = 1; pid <= 5; pid++)
+            for (int i = 0; i <= 200; i++) t.OnPresent(pid, PresentSource.Dxgi, i * (pid * 2.0));
+        for (int pid = 1; pid <= 5; pid++)
+        {
+            var last = 200 * pid * 2.0;
+            var snap = t.GetSnapshot(pid, last)!.Value;
+            Assert.Equal(1000 / (pid * 2.0), snap.OnePercentLowFps, 1);
+        }
+    }
 }

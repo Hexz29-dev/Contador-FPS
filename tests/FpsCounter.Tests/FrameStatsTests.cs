@@ -96,4 +96,81 @@ public class FrameStatsTests
         Assert.Equal(7, snap.History.Length);
         Assert.All(snap.History, v => Assert.Equal(10f, v));
     }
+    [Fact]
+    public void Ring_starts_small_and_grows_by_doubling_up_to_max()
+    {
+        var s = new FrameStats();
+        Assert.Equal(FrameStats.DefaultInitialCapacity, s.Capacity);
+
+        var last = Feed(s, 0, 0.5, 24001); // 2000 fps por 12 s: precisa de mais de 20000 posições
+        Assert.Equal(FrameStats.DefaultMaxCapacity, s.Capacity);
+        var snap = s.GetSnapshot(last);
+        Assert.Equal(2000, snap.Fps, 0);
+        Assert.Equal(2000, snap.OnePercentLowFps, 0);
+    }
+
+    [Fact]
+    public void Growth_preserves_order_and_values()
+    {
+        var s = new FrameStats(capacity: 64, initialCapacity: 2);
+        double t = 0;
+        s.AddFrame(t);
+        for (int i = 1; i <= 40; i++) { t += i; s.AddFrame(t); } // intervalos 1..40
+        Assert.Equal(64, s.Capacity);
+        var h = s.GetSnapshot(t).History;
+        Assert.Equal(40, h.Length);
+        for (int i = 0; i < 40; i++) Assert.Equal(i + 1, h[i]);
+    }
+
+    [Fact]
+    public void Growth_stops_at_max_and_ring_wraps()
+    {
+        var s = new FrameStats(capacity: 10, initialCapacity: 4);
+        Feed(s, 0, 10, 25); // 0..240
+        Assert.Equal(10, s.Capacity);
+        var snap = s.GetSnapshot(240);
+        Assert.Equal(10, snap.Fps);
+        Assert.Equal(9, snap.History.Length);
+        Assert.All(snap.History, v => Assert.Equal(10f, v));
+    }
+
+    [Fact]
+    public void Clear_empties_but_keeps_working()
+    {
+        var s = new FrameStats();
+        Feed(s, 0, 10, 300);
+        s.Clear();
+        Assert.Equal(double.NegativeInfinity, s.LastFrameMs);
+        Assert.False(s.GetSnapshot(3000).HasData);
+        var last = Feed(s, 5000, 10, 101);
+        Assert.Equal(100, s.GetSnapshot(last).Fps, 0);
+    }
+
+    [Fact]
+    public void FramesInLastSecond_matches_snapshot_fps()
+    {
+        var s = new FrameStats();
+        var last = Feed(s, 0, 4, 1000); // 250 fps
+        Assert.Equal((int)s.GetSnapshot(last).Fps, s.FramesInLastSecond(last));
+        Assert.Equal(0, s.FramesInLastSecond(last + 1001));
+    }
+
+    [Fact]
+    public void Snapshot_with_external_scratch_rejects_small_buffer()
+    {
+        var s = new FrameStats();
+        var last = Feed(s, 0, 10, 50);
+        var scratch = new double[FrameStats.DefaultMaxCapacity];
+        Assert.Equal(s.GetSnapshot(last), s.GetSnapshot(last, scratch), SnapshotComparer.Instance);
+        Assert.Throws<ArgumentException>(() => s.GetSnapshot(last, new double[10]));
+    }
+
+    private sealed class SnapshotComparer : IEqualityComparer<StatsSnapshot>
+    {
+        public static readonly SnapshotComparer Instance = new();
+        public bool Equals(StatsSnapshot a, StatsSnapshot b)
+            => a.Fps == b.Fps && a.FrameTimeMs == b.FrameTimeMs && a.OnePercentLowFps == b.OnePercentLowFps
+               && a.HasData == b.HasData && a.History.SequenceEqual(b.History);
+        public int GetHashCode(StatsSnapshot s) => s.Fps.GetHashCode();
+    }
 }
