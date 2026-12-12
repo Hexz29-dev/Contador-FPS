@@ -26,4 +26,15 @@
     <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="4.0.2" />
   </ItemGroup>
 
+  <!--
+    KernelTraceControl.dll e msdia140.dll do TraceEvent servem a sessões de kernel e símbolos;
+    a sessão de usuário em tempo real do app não os usa. Fora da saída, o exe único não extrai
+    DLLs nativas para %TEMP% (pasta gravável pelo usuário, carregada por um processo elevado).
+  -->
+  <Target Name="DropTraceEventNativeFiles" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <None Remove="@(None)" Condition="$([System.String]::Copy('%(None.FullPath)').Replace('/', '\').Contains('\microsoft.diagnostics.tracing.traceevent\')) And $([System.String]::Copy('%(None.FullPath)').Replace('/', '\').Contains('\build\native\'))" />
+    </ItemGroup>
+  </Target>
+
 </Project>
