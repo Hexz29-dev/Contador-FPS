@@ -8,7 +8,25 @@ O programa **não injeta nada no jogo**. Ele só escuta os eventos de apresenta�
 
 **APIs gráficas testadas:** DirectX 9, 10, 11 e 12 e OpenGL. Vulkan deve funcionar pelo evento de apresentação do kernel (DxgKrnl), mas ainda não foi testado.
 
-## Como abrir
+## Instalação
+
+A forma mais fácil: use o instalador. Ele já traz o .NET embutido, então **não precisa instalar mais nada** (Windows 10 ou 11, 64 bits).
+
+1. Baixe o arquivo `Setup-ContadorFPS-1.0.0.exe` e dê dois cliques nele.
+2. Se o Windows mostrar a tela azul do **SmartScreen** dizendo "editor desconhecido" (o instalador ainda não tem assinatura digital), clique em **Mais informações** e depois em **Executar assim mesmo**.
+3. Aceite o pedido de administrador (UAC) e siga o assistente: Boas-vindas, pasta, componentes e instalação. A pasta padrão é `C:\Program Files\Contador de FPS`.
+4. Em **Componentes** você escolhe:
+   - **Atalho na Área de Trabalho** (marcado por padrão);
+   - **Iniciar com o Windows** (marcado por padrão): o contador abre sozinho cerca de 10 segundos depois que você entra no Windows, já como administrador e **sem pedir o UAC** a cada login. Se não quiser isso, desmarque a caixa.
+5. Na última tela, deixe marcado **Abrir o Contador de FPS agora** para já começar a usar.
+
+Para atualizar, é só rodar um Setup mais novo por cima: o instalador fecha o programa, troca os arquivos e mantém suas configurações.
+
+**Como desinstalar:** abra **Configurações > Aplicativos** (ou "Adicionar ou remover programas"), escolha **Contador de FPS** e clique em **Desinstalar**. O desinstalador fecha o programa, remove os arquivos, os atalhos e a inicialização com o Windows, e pergunta se você também quer apagar as configurações salvas (o padrão é **Não**).
+
+## Como abrir sem instalar
+
+Se preferir não instalar, use o `FpsCounter.exe` solto (gerado por `publish.ps1`):
 
 1. Instale o **.NET 11 Desktop Runtime** (x64), se ainda não tiver: https://dotnet.microsoft.com/download/dotnet/11.0 (o `FpsCounter.exe` não traz o runtime junto).
 2. Dê dois cliques em `FpsCounter.exe`. Ele pode ser copiado para qualquer pasta.
@@ -50,6 +68,9 @@ Requisitos: **.NET SDK 11** e Windows.
 ```powershell
 dotnet test          # roda os testes
 .\publish.ps1        # gera dist\FpsCounter.exe
+.\build-installer.ps1  # gera dist\Setup-ContadorFPS-1.0.0.exe
 ```
 
-O `publish.ps1` gera um único arquivo `dist\FpsCounter.exe` (a pasta `dist` não vai para o git) e nada mais: não há `.pdb` nem DLLs ao lado, e o exe não extrai arquivos para a pasta temporária ao abrir.
+O `build-installer.ps1` precisa do **NSIS 3** (`makensis`, normalmente em `C:\Program Files (x86)\NSIS`). Ele publica o app com o .NET embutido em `dist\installer-app\` e monta o instalador a partir de `installer\installer.nsi`. O ícone do app (`src\FpsCounter\Assets\app.ico`) vem do mesmo desenho do ícone da bandeja; para regerá-lo, rode `FPS_WRITE_ICON=1 dotnet test --filter AppIconTests` (no PowerShell: `$env:FPS_WRITE_ICON=1`).
+
+O `publish.ps1` gera um único arquivo `dist\FpsCounter.exe` (a pasta `dist` não vai para o git) e nenhum outro arquivo de programa: não há `.pdb` nem DLLs ao lado, e o exe não extrai arquivos para a pasta temporária ao abrir.
