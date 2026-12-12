@@ -19,6 +19,10 @@ public sealed class PresentCapture : IDisposable
     private readonly FrameTracker _tracker;
     private TraceEventSession? _session;
     private Thread? _thread;
+    private volatile bool _disposing;
+
+    /// <summary>Disparado na thread de processamento quando a captura para sem Dispose.</summary>
+    public event Action<string>? Stopped;
 
     public PresentCapture(FrameTracker tracker) => _tracker = tracker;
 
@@ -27,8 +31,12 @@ public sealed class PresentCapture : IDisposable
     {
         get
         {
-            var s = _session?.Source;
-            return s == null ? 0 : (DateTime.Now - s.SessionStartTime).TotalMilliseconds;
+            try
+            {
+                var s = _session?.Source;
+                return s == null ? 0 : (DateTime.Now - s.SessionStartTime).TotalMilliseconds;
+            }
+            catch (ObjectDisposedException) { return 0; }
         }
     }
 
@@ -39,7 +47,7 @@ public sealed class PresentCapture : IDisposable
 
         try
         {
-            TraceEventSession.GetActiveSession(SessionName)?.Stop();
+            using (var old = TraceEventSession.GetActiveSession(SessionName)) old?.Stop();
             var session = new TraceEventSession(SessionName) { StopOnDispose = true };
             _session = session;
 
@@ -53,14 +61,27 @@ public sealed class PresentCapture : IDisposable
             // AllEvents dispara para todo evento (com ou sem parser registrado); sem parse de payload.
             session.Source.AllEvents += OnEvent;
 
-            _thread = new Thread(() => session.Source.Process()) { IsBackground = true, Name = "FpsCounter ETW" };
+            _thread = new Thread(() => RunProcess(session)) { IsBackground = true, Name = "FpsCounter ETW" };
             _thread.Start();
         }
-        catch (Exception ex) when (ex is not PresentCaptureException)
+        catch (Exception ex)
         {
             Dispose();
             throw new PresentCaptureException("Falha ao iniciar a captura de eventos ETW: " + ex.Message, ex);
         }
+    }
+
+    private void RunProcess(TraceEventSession session)
+    {
+        string? reason = null;
+        try
+        {
+            session.Source.Process();
+            reason = "a sessao ETW foi encerrada.";
+        }
+        catch (Exception ex) { reason = ex.Message; }
+        if (!_disposing)
+            Stopped?.Invoke("A captura de quadros parou inesperadamente: " + reason);
     }
 
     // Caminho quente: sem alocacao.
@@ -72,6 +93,7 @@ public sealed class PresentCapture : IDisposable
 
     public void Dispose()
     {
+        _disposing = true;
         var session = _session;
         _session = null;
         if (session == null) return;

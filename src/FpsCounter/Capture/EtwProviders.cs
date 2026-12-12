@@ -12,9 +12,9 @@ public static class EtwProviders
     /// <summary>Keywords do DxgKrnl: 0x1 + bit 63.</summary>
     public const ulong DxgKrnlKeywords = 0x1UL | 0x8000000000000000UL;
 
-    public static readonly int[] DxgiEventIds = { 42, 55 };
-    public static readonly int[] D3D9EventIds = { 1 };
-    public static readonly int[] DxgKrnlEventIds = { 184 };
+    internal static readonly int[] DxgiEventIds = { 42, 55 };
+    internal static readonly int[] D3D9EventIds = { 1 };
+    internal static readonly int[] DxgKrnlEventIds = { 184 };
 
     /// <summary>Nome legivel do provedor (usado pela sonda).</summary>
     public static string Name(Guid providerGuid) =>
