@@ -127,6 +127,24 @@ public class OverlayCardRenderTests
         });
     }
 
+    [Fact]
+    public void Stopped_capture_shows_its_own_hint()
+    {
+        RunSta(() =>
+        {
+            var card = new OverlayCard();
+            card.ApplySettings(Settings(minimal: true));
+
+            card.ShowData(new OverlayData(null, null, CaptureStopped: true));
+            Assert.Equal(Visibility.Visible, card.DetailText.Visibility);
+            Assert.Equal("captura parada", card.DetailText.Text);
+            Assert.Equal("—", card.FpsRun.Text);
+
+            card.ShowData(new OverlayData(null, null));
+            Assert.Equal("aguardando jogo", card.DetailText.Text);
+        });
+    }
+
     private static AppSettings Settings(
         OverlaySize size = OverlaySize.Medium, bool processName = false, bool colorByFps = true,
         bool minimal = false, double opacity = 0.55, Corner position = Corner.TopLeft) => new()

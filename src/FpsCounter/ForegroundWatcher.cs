@@ -18,12 +18,48 @@ public static class ForegroundWatcher
 
     private static readonly Dictionary<int, int> ParentCache = new();
 
+    private const string FrameHostProcess = "ApplicationFrameHost";
+    private const string CoreWindowClass = "Windows.UI.Core.CoreWindow";
+
+    // Estado da busca da CoreWindow (só a thread da UI chama Current); delegate e buffer reaproveitados.
+    private static readonly Win32.EnumWindowsProc FindCoreWindowProc = FindCoreWindow;
+    private static readonly char[] ClassBuffer = new char[64];
+    private static uint _frameHostPid;
+    private static uint _coreWindowPid;
+
+    /// <summary>
+    /// PID e janela em primeiro plano. Para apps UWP/Store a janela é do ApplicationFrameHost:
+    /// o PID devolvido é o do app (dono da janela filha CoreWindow); a janela continua a moldura.
+    /// </summary>
     public static (int Pid, IntPtr Hwnd) Current()
     {
         var hwnd = Win32.GetForegroundWindow();
         if (hwnd == IntPtr.Zero) return (0, IntPtr.Zero);
         Win32.GetWindowThreadProcessId(hwnd, out var pid);
+        if (pid != 0 && string.Equals(ProcessName((int)pid), FrameHostProcess, StringComparison.OrdinalIgnoreCase))
+        {
+            var app = CoreWindowPid(hwnd, pid);
+            if (app != 0) pid = app;
+        }
         return ((int)pid, hwnd);
+    }
+
+    private static uint CoreWindowPid(IntPtr frame, uint frameHostPid)
+    {
+        _frameHostPid = frameHostPid;
+        _coreWindowPid = 0;
+        Win32.EnumChildWindows(frame, FindCoreWindowProc, IntPtr.Zero);
+        return _coreWindowPid;
+    }
+
+    private static bool FindCoreWindow(IntPtr child, IntPtr lParam)
+    {
+        var len = Win32.GetClassName(child, ClassBuffer, ClassBuffer.Length);
+        if (len != CoreWindowClass.Length || !ClassBuffer.AsSpan(0, len).SequenceEqual(CoreWindowClass)) return true;
+        Win32.GetWindowThreadProcessId(child, out var owner);
+        if (owner == 0 || owner == _frameHostPid) return true;
+        _coreWindowPid = owner;
+        return false; // achou: para a enumeração
     }
 
     /// <summary>Nome do processo sem ".exe", em cache por PID; <c>null</c> se o processo já saiu.</summary>

@@ -57,6 +57,7 @@ public partial class OverlayCard : UserControl
 
     private const string NoGameHint = "aguardando jogo";
     private const string NoFramesHint = "sem quadros";
+    private const string CaptureStoppedHint = "captura parada";
 
     public OverlayCard()
     {
@@ -125,7 +126,7 @@ public partial class OverlayCard : UserControl
             }
             // Dica em vez de "— ms · 1% —": diz ao usuário o que está acontecendo.
             // Visível mesmo com "Tempo de quadro" e "1% low" desligados.
-            string hint = d.Stats is null ? NoGameHint : NoFramesHint;
+            string hint = d.CaptureStopped ? CaptureStoppedHint : d.Stats is null ? NoGameHint : NoFramesHint;
             if (!ReferenceEquals(DetailText.Text, hint)) DetailText.Text = hint;
             SetDetailVisible(true);
             return;
