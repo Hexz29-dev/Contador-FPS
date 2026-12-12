@@ -22,23 +22,30 @@ namespace FpsCounter.Settings;
 public partial class SettingsWindow : Window
 {
     internal const string HotkeyInUseMessage = "Esse atalho já está em uso por outro programa.";
-    internal const string HotkeyNeedsModifierMessage = "Use ao menos um modificador: Ctrl, Alt, Shift ou Win.";
+    internal const string HotkeyNeedsModifierMessage = "Inclua Ctrl ou Alt na combinação.";
+    internal const string HotkeyReservedMessage = "Essa combinação é reservada pelo Windows.";
+    internal const string ThresholdCaption = "Verde, amarelo ou vermelho conforme os limites abaixo.";
     private const string HotkeyIdleMessage = "Clique na caixa e pressione as teclas.";
     private const string HotkeyRecordingMessage = "Pressione a nova combinação (Esc cancela).";
     private const string PreviewProcessName = "MeuJogo";
 
     private readonly Func<AppSettings, bool> _apply;
+    private readonly Action? _suspendHotkey;
+    private readonly Action? _resumeHotkey;
+    private bool _hotkeySuspended;
     private AppSettings _draft;
     private bool _loading;
+    private bool _thresholdInvalid;
 
     // Atalho: tentativa recusada (exibida com erro até o usuário escolher outro) e estado da mensagem.
     private (ModifierKeys Modifiers, Key Key)? _failedHotkey;
     private bool _hotkeyInUse;
-    private bool _hotkeyNeedsModifier;
+    private string? _hotkeyRejection; // combinação recusada localmente (sem Ctrl/Alt, reservada)
     private ModifierKeys? _heldModifiers;
 
-    // Opacidade: a prévia muda na hora; o app recebe depois de uma pausa curta no arraste.
-    private readonly DispatcherTimer _opacityCommitTimer;
+    // Opacidade e limites: a prévia muda na hora; o app recebe depois de uma pausa curta
+    // (arraste do slider, digitação), em vez de salvar/re-registrar a cada passo.
+    private readonly DispatcherTimer _pendingCommitTimer;
 
     // Prévia: um único timer e um único buffer de histórico, reaproveitados a cada quadro.
     private const int HistoryLength = 120;
@@ -48,22 +55,31 @@ public partial class SettingsWindow : Window
     private readonly Random _rnd = new(7);
     private double _phase;
 
-    public SettingsWindow(AppSettings initial, Func<AppSettings, bool> apply)
+    /// <param name="initial">Configurações atuais (a janela guarda uma cópia).</param>
+    /// <param name="apply">Aplica uma cópia; retorna se o atalho global registrou.</param>
+    /// <param name="suspendHotkey">Libera o atalho global enquanto a caixa de atalho está em foco.</param>
+    /// <param name="resumeHotkey">Volta a registrar o atalho global.</param>
+    /// <param name="initialHotkeyInUse">O atalho atual não registrou ao abrir o app.</param>
+    public SettingsWindow(AppSettings initial, Func<AppSettings, bool> apply,
+        Action? suspendHotkey = null, Action? resumeHotkey = null, bool initialHotkeyInUse = false)
     {
         ArgumentNullException.ThrowIfNull(initial);
         ArgumentNullException.ThrowIfNull(apply);
         _apply = apply;
+        _suspendHotkey = suspendHotkey;
+        _resumeHotkey = resumeHotkey;
+        _hotkeyInUse = initialHotkeyInUse;
         _draft = initial.Clone();
 
         InitializeComponent();
         Icon = CreateWindowIcon();
         MaxHeight = SystemParameters.WorkArea.Height;
 
-        _opacityCommitTimer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher)
+        _pendingCommitTimer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher)
         {
             Interval = TimeSpan.FromMilliseconds(150),
         };
-        _opacityCommitTimer.Tick += (_, _) => Commit();
+        _pendingCommitTimer.Tick += (_, _) => Commit();
 
         _previewTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher)
         {
@@ -77,6 +93,9 @@ public partial class SettingsWindow : Window
 
         SourceInitialized += (_, _) => ApplyDarkTitleBar();
         Loaded += (_, _) => _previewTimer.Start();
+        // Depois do primeiro layout o tamanho fica fixo: mensagens que aparecem/somem não fazem
+        // a janela "pular" (o conteúdo rola se faltar espaço).
+        ContentRendered += (_, _) => SizeToContent = SizeToContent.Manual;
         Closed += OnClosed;
         Scene.SizeChanged += (_, e) => Scene.Clip = new RectangleGeometry(new Rect(e.NewSize), 10, 10);
     }
@@ -118,11 +137,16 @@ public partial class SettingsWindow : Window
 
         HotkeyBox.PreviewKeyDown += OnHotkeyKeyDown;
         HotkeyBox.PreviewKeyUp += OnHotkeyKeyUp;
-        HotkeyBox.GotKeyboardFocus += (_, _) => UpdateHotkeyView();
+        HotkeyBox.GotKeyboardFocus += (_, _) =>
+        {
+            BeginHotkeyRecording();
+            UpdateHotkeyView();
+        };
         HotkeyBox.LostKeyboardFocus += (_, _) =>
         {
             _heldModifiers = null;
-            _hotkeyNeedsModifier = false;
+            _hotkeyRejection = null;
+            EndHotkeyRecording();
             UpdateHotkeyView();
         };
 
@@ -197,7 +221,7 @@ public partial class SettingsWindow : Window
     /// </summary>
     private void Commit((ModifierKeys Modifiers, Key Key)? previousHotkey = null)
     {
-        _opacityCommitTimer.Stop();
+        _pendingCommitTimer.Stop();
         bool ok = _apply(_draft.Clone());
 
         if (previousHotkey is { } prev)
@@ -231,8 +255,20 @@ public partial class SettingsWindow : Window
         if (_loading) return;
         _draft.BackgroundOpacity = Math.Round(e.NewValue, 2);
         UpdateDerivedViews();
-        _opacityCommitTimer.Stop();
-        _opacityCommitTimer.Start();
+        ScheduleCommit();
+    }
+
+    /// <summary>Entrega o rascunho ao app após 150 ms sem novas mudanças.</summary>
+    private void ScheduleCommit()
+    {
+        _pendingCommitTimer.Stop();
+        _pendingCommitTimer.Start();
+    }
+
+    /// <summary>Entrega já uma mudança adiada (opacidade/limites), se houver.</summary>
+    internal void FlushPendingChanges()
+    {
+        if (_pendingCommitTimer.IsEnabled) Commit();
     }
 
     // ─────────────────────────────── limites de cor ───────────────────────────────
@@ -278,17 +314,18 @@ public partial class SettingsWindow : Window
 
         ShowThresholdProblem(null, null);
         if (good == _draft.GoodFpsMin && ok == _draft.OkFpsMin) return;
-        Change(s =>
-        {
-            s.GoodFpsMin = good;
-            s.OkFpsMin = ok;
-        });
+        _draft.GoodFpsMin = good;
+        _draft.OkFpsMin = ok;
+        UpdateDerivedViews();
+        ScheduleCommit(); // "1" → "12" → "120": só o valor final chega ao app
     }
 
+    /// <summary>Problema nos limites: troca a legenda sob "Cores por FPS" (sem mudar a altura).</summary>
     private void ShowThresholdProblem(string? message, TextBox? culprit)
     {
-        ThresholdHint.Text = message ?? string.Empty;
-        ThresholdHint.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+        ThresholdHint.Text = message ?? ThresholdCaption;
+        ThresholdHint.Foreground = (Brush)FindResource(message is null ? "TextMutedBrush" : "WarningBrush");
+        _thresholdInvalid = message is not null;
         GoodBox.Tag = culprit == GoodBox ? "invalid" : null;
         OkBox.Tag = culprit == OkBox ? "invalid" : null;
     }
@@ -296,7 +333,7 @@ public partial class SettingsWindow : Window
     /// <summary>Ao sair do campo, reescreve valores válidos sem zeros à esquerda ("060" → "60").</summary>
     private void TidyThresholdTexts()
     {
-        if (ThresholdHint.Visibility == Visibility.Visible) return;
+        if (_thresholdInvalid) return;
         _loading = true;
         try
         {
@@ -334,7 +371,7 @@ public partial class SettingsWindow : Window
         if (IsModifierKey(key))
         {
             _heldModifiers = mods;
-            _hotkeyNeedsModifier = false;
+            _hotkeyRejection = null;
             UpdateHotkeyView();
             return;
         }
@@ -349,22 +386,35 @@ public partial class SettingsWindow : Window
         UpdateHotkeyView();
     }
 
+    /// <summary>Por que a combinação não serve como atalho global, ou <c>null</c> se serve.</summary>
+    internal static string? HotkeyProblem(ModifierKeys mods, Key key)
+    {
+        // Sem Ctrl/Alt (ex.: Shift+A), o atalho roubaria a digitação normal em todo o sistema.
+        if ((mods & (ModifierKeys.Control | ModifierKeys.Alt)) == 0) return HotkeyNeedsModifierMessage;
+        bool reserved = (mods, key) is
+            (ModifierKeys.Alt, Key.F4) or (ModifierKeys.Alt, Key.Tab) or (ModifierKeys.Alt | ModifierKeys.Shift, Key.Tab)
+            or (ModifierKeys.Alt, Key.Escape) or (ModifierKeys.Alt, Key.Space)
+            or (ModifierKeys.Control, Key.Escape) or (ModifierKeys.Control | ModifierKeys.Shift, Key.Escape)
+            or (ModifierKeys.Control | ModifierKeys.Alt, Key.Delete);
+        return reserved ? HotkeyReservedMessage : null;
+    }
+
     /// <summary>
-    /// Trata uma combinação pressionada na caixa. Exige ao menos um modificador.
+    /// Trata uma combinação pressionada na caixa. Exige Ctrl ou Alt e recusa atalhos do Windows.
     /// Retorna <c>true</c> se a combinação foi aceita e enviada ao app.
     /// </summary>
     internal bool TryCaptureHotkey(ModifierKeys mods, Key key)
     {
         _heldModifiers = null;
         if (key == Key.None || IsModifierKey(key)) return false;
-        if (mods == ModifierKeys.None)
+        if (HotkeyProblem(mods, key) is { } problem)
         {
-            _hotkeyNeedsModifier = true;
+            _hotkeyRejection = problem;
             UpdateHotkeyView();
             return false;
         }
 
-        _hotkeyNeedsModifier = false;
+        _hotkeyRejection = null;
         var previous = (_draft.HotkeyModifiers, _draft.HotkeyKey);
         _draft.HotkeyModifiers = mods;
         _draft.HotkeyKey = key;
@@ -394,8 +444,8 @@ public partial class SettingsWindow : Window
         BuildKeyCaps(parts, showFailed && _hotkeyInUse);
 
         var (text, brushKey) =
-            _hotkeyInUse && _heldModifiers is null ? (HotkeyInUseMessage, "DangerBrush")
-            : _hotkeyNeedsModifier ? (HotkeyNeedsModifierMessage, "WarningBrush")
+            _hotkeyRejection is { } rejection ? (rejection, "WarningBrush")
+            : _hotkeyInUse && _heldModifiers is null ? (HotkeyInUseMessage, "DangerBrush")
             : HotkeyBox.IsKeyboardFocused ? (HotkeyRecordingMessage, "AccentBrush")
             : (HotkeyIdleMessage, "TextMutedBrush");
         HotkeyMessage.Text = text;
@@ -428,6 +478,22 @@ public partial class SettingsWindow : Window
         AutomationProperties.SetItemStatus(HotkeyBox, string.Join(" + ", parts));
     }
 
+    /// <summary>A caixa ganhou foco: libera o atalho global para as teclas chegarem aqui.</summary>
+    internal void BeginHotkeyRecording()
+    {
+        if (_hotkeySuspended) return;
+        _hotkeySuspended = true;
+        _suspendHotkey?.Invoke();
+    }
+
+    /// <summary>A caixa perdeu foco (ou a janela fechou): o atalho global volta a valer.</summary>
+    internal void EndHotkeyRecording()
+    {
+        if (!_hotkeySuspended) return;
+        _hotkeySuspended = false;
+        _resumeHotkey?.Invoke();
+    }
+
     // ─────────────────────────────── restaurar / fechar ───────────────────────────────
 
     internal void RestoreDefaults()
@@ -436,7 +502,7 @@ public partial class SettingsWindow : Window
         _draft = new AppSettings();
         _failedHotkey = null;
         _hotkeyInUse = false;
-        _hotkeyNeedsModifier = false;
+        _hotkeyRejection = null;
         LoadControls();
         bool hotkeyChanged = previous != (_draft.HotkeyModifiers, _draft.HotkeyKey);
         Commit(hotkeyChanged ? previous : null);
@@ -445,7 +511,8 @@ public partial class SettingsWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         _previewTimer.Stop();
-        if (_opacityCommitTimer.IsEnabled) Commit(); // arraste da opacidade ainda não entregue
+        FlushPendingChanges(); // opacidade/limites ainda não entregues
+        EndHotkeyRecording();
     }
 
     // ─────────────────────────────── visual derivado ───────────────────────────────

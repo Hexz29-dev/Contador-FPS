@@ -12,6 +12,9 @@ public sealed class GlobalHotkey : IDisposable
 
     private readonly HwndSource _source;
     private bool _registered;
+    private bool _suspended;
+    private ModifierKeys _modifiers;
+    private Key _key = Key.None;
 
     public event Action? Pressed;
 
@@ -21,16 +24,46 @@ public sealed class GlobalHotkey : IDisposable
         _source.AddHook(WndProc);
     }
 
-    /// <summary>Registra (substituindo o anterior). <c>false</c> se o atalho já está em uso.</summary>
+    /// <summary>Se está suspenso (ex.: a janela de configurações está capturando um novo atalho).</summary>
+    public bool IsSuspended => _suspended;
+
+    /// <summary>
+    /// Registra (substituindo o anterior). <c>false</c> se o atalho já está em uso.
+    /// Enquanto suspenso, só testa se o atalho está livre e o guarda para <see cref="Resume"/>.
+    /// </summary>
     public bool Register(ModifierKeys modifiers, Key key)
     {
         Unregister();
+        _modifiers = modifiers;
+        _key = key;
+        bool ok = RegisterCore();
+        if (ok && _suspended) Unregister();
+        return ok;
+    }
+
+    /// <summary>Libera o atalho temporariamente, para que as teclas cheguem à janela.</summary>
+    public void Suspend()
+    {
+        _suspended = true;
+        Unregister();
+    }
+
+    /// <summary>Volta a registrar o último atalho pedido. Retorna se registrou.</summary>
+    public bool Resume()
+    {
+        if (!_suspended) return _registered;
+        _suspended = false;
+        return _key != Key.None && RegisterCore();
+    }
+
+    private bool RegisterCore()
+    {
         uint mods = MOD_NOREPEAT;
-        if (modifiers.HasFlag(ModifierKeys.Alt)) mods |= MOD_ALT;
-        if (modifiers.HasFlag(ModifierKeys.Control)) mods |= MOD_CONTROL;
-        if (modifiers.HasFlag(ModifierKeys.Shift)) mods |= MOD_SHIFT;
-        if (modifiers.HasFlag(ModifierKeys.Windows)) mods |= MOD_WIN;
-        var vk = (uint)KeyInterop.VirtualKeyFromKey(key);
+        if (_modifiers.HasFlag(ModifierKeys.Alt)) mods |= MOD_ALT;
+        if (_modifiers.HasFlag(ModifierKeys.Control)) mods |= MOD_CONTROL;
+        if (_modifiers.HasFlag(ModifierKeys.Shift)) mods |= MOD_SHIFT;
+        if (_modifiers.HasFlag(ModifierKeys.Windows)) mods |= MOD_WIN;
+        var vk = (uint)KeyInterop.VirtualKeyFromKey(_key);
         if (vk == 0) return false;
         _registered = Win32.RegisterHotKey(_source.Handle, HotkeyId, mods, vk);
         return _registered;

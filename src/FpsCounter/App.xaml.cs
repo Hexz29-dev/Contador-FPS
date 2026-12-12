@@ -19,6 +19,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private GlobalHotkey? _hotkey;
     private SettingsWindow? _settingsWindow;
+    private bool _hotkeyRegistered;
     private DispatcherTimer? _timer;
     private DateTime _lastPrune = DateTime.UtcNow;
     private bool _overlayPlaced;
@@ -98,7 +99,8 @@ public partial class App : Application
 
         _hotkey = new GlobalHotkey();
         _hotkey.Pressed += ToggleOverlay;
-        if (!_hotkey.Register(Settings.HotkeyModifiers, Settings.HotkeyKey))
+        _hotkeyRegistered = _hotkey.Register(Settings.HotkeyModifiers, Settings.HotkeyKey);
+        if (!_hotkeyRegistered)
         {
             var text = GlobalHotkey.Describe(Settings.HotkeyModifiers, Settings.HotkeyKey);
             _tray.ShowWarning($"O atalho {text} já está em uso por outro programa. Escolha outro em Configurações.");
@@ -117,7 +119,7 @@ public partial class App : Application
         Settings.Normalize();
         _overlay?.ApplySettings(Settings);
         SaveSettings();
-        var ok = _hotkey?.Register(Settings.HotkeyModifiers, Settings.HotkeyKey) ?? false;
+        var ok = _hotkeyRegistered = _hotkey?.Register(Settings.HotkeyModifiers, Settings.HotkeyKey) ?? false;
         Tick();
         return ok;
     }
@@ -154,11 +156,18 @@ public partial class App : Application
 
         // A janela trabalha numa cópia. "Mostrar/ocultar" é do atalho/bandeja, não da janela:
         // preserva o estado atual para uma alteração na janela não reexibir o mostrador.
-        _settingsWindow = new SettingsWindow(Settings.Clone(), s =>
-        {
-            s.OverlayVisible = Settings.OverlayVisible;
-            return ApplySettings(s);
-        });
+        // Enquanto a caixa de atalho captura teclas, o atalho global fica suspenso (senão o
+        // Windows o entrega ao app e a caixa nunca recebe a combinação atual).
+        _settingsWindow = new SettingsWindow(
+            Settings.Clone(),
+            s =>
+            {
+                s.OverlayVisible = Settings.OverlayVisible;
+                return ApplySettings(s);
+            },
+            suspendHotkey: () => _hotkey?.Suspend(),
+            resumeHotkey: () => _hotkeyRegistered = _hotkey?.Resume() ?? false,
+            initialHotkeyInUse: _hotkey != null && !_hotkeyRegistered);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();

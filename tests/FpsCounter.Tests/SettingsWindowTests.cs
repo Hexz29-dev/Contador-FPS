@@ -124,48 +124,130 @@ public class SettingsWindowTests
         {
             var app = new FakeApp();
             var w = new SettingsWindow(new AppSettings(), app.Apply); // verde 60, amarelo 30
+            Assert.Equal(SettingsWindow.ThresholdCaption, w.ThresholdHint.Text);
 
             w.OkBox.Text = "60"; // amarelo ≥ verde
+            w.FlushPendingChanges();
             Assert.Empty(app.Calls);
-            Assert.Equal(Visibility.Visible, w.ThresholdHint.Visibility);
-            Assert.Contains("amarelo", w.ThresholdHint.Text);
+            Assert.Contains("amarelo precisa ser menor", w.ThresholdHint.Text);
+            Assert.Equal("invalid", w.OkBox.Tag);
 
             w.OkBox.Text = ""; // vazio
+            w.FlushPendingChanges();
             Assert.Empty(app.Calls);
-            Assert.Equal(Visibility.Visible, w.ThresholdHint.Visibility);
+            Assert.NotEqual(SettingsWindow.ThresholdCaption, w.ThresholdHint.Text);
 
             w.GoodBox.Text = "0";
             w.OkBox.Text = "0";
+            w.OkBox.Text = "45"; // verde ainda 0: inválido
+            w.FlushPendingChanges();
             Assert.Empty(app.Calls);
 
             // Ficou válido: aplica uma vez, com os dois valores.
-            w.OkBox.Text = "45"; // verde ainda 0: inválido
-            Assert.Empty(app.Calls);
             w.GoodBox.Text = "90";
+            w.FlushPendingChanges();
             var applied = Assert.Single(app.Calls);
             Assert.Equal(90, applied.GoodFpsMin);
             Assert.Equal(45, applied.OkFpsMin);
-            Assert.Equal(Visibility.Collapsed, w.ThresholdHint.Visibility);
+            Assert.Equal(SettingsWindow.ThresholdCaption, w.ThresholdHint.Text);
+            Assert.Null(w.OkBox.Tag);
         });
     }
 
     [Fact]
-    public void Hotkey_requires_a_modifier()
+    public void Threshold_typing_is_debounced_and_flushed_on_close()
+    {
+        RunSta(() =>
+        {
+            var app = new FakeApp();
+            var w = new SettingsWindow(new AppSettings { GoodFpsMin = 60, OkFpsMin = 30 }, app.Apply);
+
+            w.GoodBox.Text = "1";   // válido, mas intermediário
+            w.GoodBox.Text = "12";
+            w.GoodBox.Text = "120";
+            Assert.Empty(app.Calls); // nada ainda: espera 150 ms sem digitação
+            Assert.Equal("120+", w.LegendGood.Text); // a prévia já mostra
+
+            w.Close(); // fechar entrega o pendente
+            var applied = Assert.Single(app.Calls);
+            Assert.Equal(120, applied.GoodFpsMin);
+            Assert.Equal(30, applied.OkFpsMin);
+        });
+    }
+
+    [Theory]
+    [InlineData(ModifierKeys.None, Key.F8)]
+    [InlineData(ModifierKeys.Shift, Key.A)]        // roubaria a digitação
+    [InlineData(ModifierKeys.Windows, Key.F8)]
+    [InlineData(ModifierKeys.Shift | ModifierKeys.Windows, Key.F8)]
+    [InlineData(ModifierKeys.Alt, Key.F4)]         // reservado pelo Windows
+    [InlineData(ModifierKeys.Alt, Key.Tab)]
+    [InlineData(ModifierKeys.Control, Key.Escape)]
+    public void Hotkey_rejects_unsafe_combinations(ModifierKeys mods, Key key)
     {
         RunSta(() =>
         {
             var app = new FakeApp();
             var w = new SettingsWindow(new AppSettings(), app.Apply);
 
-            Assert.False(w.TryCaptureHotkey(ModifierKeys.None, Key.F8));
+            Assert.False(w.TryCaptureHotkey(mods, key));
             Assert.Empty(app.Calls);
-            Assert.Equal(SettingsWindow.HotkeyNeedsModifierMessage, w.HotkeyMessage.Text);
+            Assert.True(w.HotkeyMessage.Text is SettingsWindow.HotkeyNeedsModifierMessage
+                or SettingsWindow.HotkeyReservedMessage, w.HotkeyMessage.Text);
+            Assert.Equal(["Ctrl", "Shift", "F"], KeyCapTexts(w)); // continua mostrando o atual
+        });
+    }
 
-            Assert.True(w.TryCaptureHotkey(ModifierKeys.Alt, Key.F8));
+    [Theory]
+    [InlineData(ModifierKeys.Alt, Key.F8)]
+    [InlineData(ModifierKeys.Alt, Key.Z)]
+    [InlineData(ModifierKeys.Control | ModifierKeys.Shift, Key.D1)]
+    [InlineData(ModifierKeys.Control | ModifierKeys.Windows, Key.F)]
+    public void Hotkey_accepts_ctrl_or_alt_combinations(ModifierKeys mods, Key key)
+    {
+        RunSta(() =>
+        {
+            var app = new FakeApp();
+            var w = new SettingsWindow(new AppSettings(), app.Apply);
+
+            Assert.True(w.TryCaptureHotkey(mods, key));
             var applied = Assert.Single(app.Calls);
-            Assert.Equal(ModifierKeys.Alt, applied.HotkeyModifiers);
-            Assert.Equal(Key.F8, applied.HotkeyKey);
-            Assert.NotEqual(SettingsWindow.HotkeyNeedsModifierMessage, w.HotkeyMessage.Text);
+            Assert.Equal(mods, applied.HotkeyModifiers);
+            Assert.Equal(key, applied.HotkeyKey);
+        });
+    }
+
+    [Fact]
+    public void Initial_hotkey_conflict_is_shown_on_open()
+    {
+        RunSta(() =>
+        {
+            var w = new SettingsWindow(new AppSettings(), _ => false, initialHotkeyInUse: true);
+            Assert.Equal(SettingsWindow.HotkeyInUseMessage, w.HotkeyMessage.Text);
+
+            var ok = new SettingsWindow(new AppSettings(), _ => true);
+            Assert.NotEqual(SettingsWindow.HotkeyInUseMessage, ok.HotkeyMessage.Text);
+        });
+    }
+
+    [Fact]
+    public void Recording_suspends_the_global_hotkey_and_close_resumes_it()
+    {
+        RunSta(() =>
+        {
+            int suspended = 0, resumed = 0;
+            var w = new SettingsWindow(new AppSettings(), _ => true, () => suspended++, () => resumed++);
+
+            w.BeginHotkeyRecording();
+            w.BeginHotkeyRecording(); // idempotente
+            Assert.Equal((1, 0), (suspended, resumed));
+            w.EndHotkeyRecording();
+            w.EndHotkeyRecording();
+            Assert.Equal((1, 1), (suspended, resumed));
+
+            w.BeginHotkeyRecording();
+            w.Close(); // fechar com a caixa em foco devolve o atalho
+            Assert.Equal((2, 2), (suspended, resumed));
         });
     }
 
@@ -261,6 +343,19 @@ public class SettingsWindowTests
                 ColorByFps = false,
             };
             Save(RenderRoot(new SettingsWindow(off, _ => true), 1), "settings-minimal.png");
+
+            // Tela baixa (ex.: 1080p a 150% ≈ 690 DIP de área útil): o conteúdo rola e o rodapé fica visível.
+            var shortWin = new SettingsWindow(new AppSettings(), _ => true);
+            const double shortHeight = 520;
+            var shortBmp = RenderRoot(shortWin, 1, shortHeight);
+            Save(shortBmp, "settings-short.png");
+            Assert.Equal((int)shortHeight, shortBmp.PixelHeight);
+            Assert.True(shortWin.ContentScroll.ScrollableHeight > 0, "deveria rolar");
+            var closeBottom = shortWin.CloseButton.TranslatePoint(new Point(0, shortWin.CloseButton.ActualHeight), shortWin.Root).Y;
+            Assert.InRange(closeBottom, 1, shortHeight);
+            shortWin.ContentScroll.ScrollToEnd();
+            shortWin.Root.UpdateLayout();
+            Save(RenderRoot(shortWin, 1, shortHeight), "settings-short-scrolled.png");
         });
     }
 
@@ -281,11 +376,11 @@ public class SettingsWindowTests
     }
 
     /// <summary>Renderiza o conteúdo da janela (sem mostrá-la) na largura da área cliente.</summary>
-    private static BitmapSource RenderRoot(SettingsWindow w, double scale)
+    private static BitmapSource RenderRoot(SettingsWindow w, double scale, double? height = null)
     {
         var root = w.Root;
-        root.Measure(new Size(ClientWidth, double.PositiveInfinity));
-        root.Arrange(new Rect(0, 0, ClientWidth, root.DesiredSize.Height));
+        root.Measure(new Size(ClientWidth, height ?? double.PositiveInfinity));
+        root.Arrange(new Rect(0, 0, ClientWidth, height ?? root.DesiredSize.Height));
         root.UpdateLayout();
         var rtb = new RenderTargetBitmap(
             (int)Math.Ceiling(ClientWidth * scale), (int)Math.Ceiling(root.ActualHeight * scale),

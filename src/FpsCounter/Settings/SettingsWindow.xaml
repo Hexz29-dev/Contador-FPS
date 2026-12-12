@@ -30,19 +30,16 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid Margin="20,20,20,18">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="430" />
-                <ColumnDefinition Width="16" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+        <!-- Tudo rola junto se a tela for baixa (ex.: 1080p a 150%); o rodapé fica sempre visível. -->
+        <ScrollViewer x:Name="ContentScroll" Style="{StaticResource OverlayScrollViewer}">
+            <Grid Margin="20,20,20,18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="430" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
-            <!-- ═══════════════ Coluna esquerda: opções ═══════════════ -->
-            <ScrollViewer x:Name="OptionsScroll" Focusable="False"
-                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <ScrollViewer.Resources>
-                    <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBar}" />
-                </ScrollViewer.Resources>
+                <!-- ═══════════════ Coluna esquerda: opções ═══════════════ -->
                 <StackPanel>
 
                     <!-- Posição + Tamanho, lado a lado -->
@@ -155,7 +152,8 @@
                                                 AutomationProperties.Name="Cores por FPS">
                                 <StackPanel>
                                     <TextBlock Text="Cores por FPS" />
-                                    <TextBlock Style="{StaticResource CaptionText}" Margin="0,2,0,0"
+                                    <!-- Também mostra (em âmbar) o problema nos limites, sem mudar a altura. -->
+                                    <TextBlock x:Name="ThresholdHint" Style="{StaticResource CaptionText}" Margin="0,2,0,0"
                                                Text="Verde, amarelo ou vermelho conforme os limites abaixo." />
                                 </StackPanel>
                             </local:SwitchToggle>
@@ -187,151 +185,148 @@
                                 </DockPanel>
                             </StackPanel>
 
-                            <TextBlock x:Name="ThresholdHint" Style="{StaticResource CaptionText}" Margin="2,8,0,0"
-                                       Foreground="{StaticResource WarningBrush}" Visibility="Collapsed" />
                         </StackPanel>
                     </Border>
-
                 </StackPanel>
-            </ScrollViewer>
 
-            <!-- ═══════════════ Coluna direita: prévia ═══════════════ -->
-            <Grid Grid.Column="2">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Border Style="{StaticResource SectionCard}">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
+                <!-- ═══════════════ Coluna direita: prévia ═══════════════ -->
+                <Grid Grid.Column="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Border Style="{StaticResource SectionCard}">
                         <Grid>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource SectionIcon}" Text="&#xE890;" />
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="Prévia" />
-                            </StackPanel>
-                            <Border HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="9"
-                                    Background="{StaticResource AccentSoftBrush}" Padding="8,2,9,3">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Grid>
                                 <StackPanel Orientation="Horizontal">
-                                    <Ellipse Width="6" Height="6" Fill="{StaticResource AccentBrush}" Margin="0,1,6,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="ao vivo" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                                    <TextBlock Style="{StaticResource SectionIcon}" Text="&#xE890;" />
+                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Prévia" />
                                 </StackPanel>
-                            </Border>
-                        </Grid>
-
-                        <!-- Cena escura de "jogo" com o mostrador no canto escolhido -->
-                        <Grid x:Name="Scene" Grid.Row="1" Margin="0,14,0,0" MinHeight="190">
-                            <!-- Céu, estrelas e montanhas num pincel (não pede altura própria):
-                                 a cena só ocupa o espaço que sobra na coluna. -->
-                            <Grid.Background>
-                                <DrawingBrush Stretch="Fill" ViewboxUnits="Absolute" Viewbox="0,0,100,100">
-                                    <DrawingBrush.Drawing>
-                                        <DrawingGroup>
-                                            <GeometryDrawing Geometry="M0,0 H100 V100 H0 Z">
-                                                <GeometryDrawing.Brush>
-                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                        <GradientStop Color="#0F1626" Offset="0" />
-                                                        <GradientStop Color="#1C2338" Offset="0.45" />
-                                                        <GradientStop Color="#2E2A3E" Offset="0.62" />
-                                                        <GradientStop Color="#141821" Offset="1" />
-                                                    </LinearGradientBrush>
-                                                </GeometryDrawing.Brush>
-                                            </GeometryDrawing>
-                                            <GeometryDrawing Brush="#8FA0C8">
-                                                <GeometryDrawing.Geometry>
-                                                    <GeometryGroup>
-                                                        <EllipseGeometry Center="12,16" RadiusX="0.45" RadiusY="0.35" />
-                                                        <EllipseGeometry Center="47,22" RadiusX="0.4" RadiusY="0.3" />
-                                                        <EllipseGeometry Center="84,12" RadiusX="0.45" RadiusY="0.35" />
-                                                    </GeometryGroup>
-                                                </GeometryDrawing.Geometry>
-                                            </GeometryDrawing>
-                                            <GeometryDrawing Brush="#5F7098">
-                                                <GeometryDrawing.Geometry>
-                                                    <GeometryGroup>
-                                                        <EllipseGeometry Center="30,9" RadiusX="0.35" RadiusY="0.25" />
-                                                        <EllipseGeometry Center="92,30" RadiusX="0.35" RadiusY="0.25" />
-                                                        <EllipseGeometry Center="22,36" RadiusX="0.35" RadiusY="0.25" />
-                                                        <EllipseGeometry Center="6,44" RadiusX="0.4" RadiusY="0.3" />
-                                                        <EllipseGeometry Center="76,41" RadiusX="0.3" RadiusY="0.22" />
-                                                    </GeometryGroup>
-                                                </GeometryDrawing.Geometry>
-                                            </GeometryDrawing>
-                                            <GeometryDrawing Brush="#232A3E" Geometry="M0,100 L0,62 L14,54 L24,58 L44,38 L58,52 L70,46 L84,56 L100,48 L100,100 Z" />
-                                            <GeometryDrawing Brush="#171C29" Geometry="M0,100 L0,70 L12,76 L30,56 L46,70 L58,62 L76,78 L100,60 L100,100 Z" />
-                                            <GeometryDrawing Brush="#0E1119" Geometry="M0,100 L0,86 Q25,78 50,85 T100,83 L100,100 Z" />
-                                        </DrawingGroup>
-                                    </DrawingBrush.Drawing>
-                                </DrawingBrush>
-                            </Grid.Background>
-
-                            <!-- Lua (elemento à parte para continuar redonda) -->
-                            <Grid HorizontalAlignment="Center" VerticalAlignment="Top" Margin="150,24,0,0" Width="76" Height="76">
-                                <Ellipse>
-                                    <Ellipse.Fill>
-                                        <RadialGradientBrush>
-                                            <GradientStop Color="#2EC9D6FF" Offset="0" />
-                                            <GradientStop Color="#00C9D6FF" Offset="1" />
-                                        </RadialGradientBrush>
-                                    </Ellipse.Fill>
-                                </Ellipse>
-                                <Ellipse Width="20" Height="20" Fill="#C9D3EA" Opacity="0.85" />
+                                <Border HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="9"
+                                        Background="{StaticResource AccentSoftBrush}" Padding="8,2,9,3">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="6" Height="6" Fill="{StaticResource AccentBrush}" Margin="0,1,6,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="ao vivo" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                                    </StackPanel>
+                                </Border>
                             </Grid>
 
-                            <overlay:OverlayCard x:Name="PreviewCard" Margin="12"
-                                                 HorizontalAlignment="Left" VerticalAlignment="Top" />
+                            <!-- Cena escura de "jogo" com o mostrador no canto escolhido -->
+                            <Grid x:Name="Scene" Grid.Row="1" Margin="0,14,0,0" MinHeight="190">
+                                <!-- Céu, estrelas e montanhas num pincel (não pede altura própria):
+                                     a cena só ocupa o espaço que sobra na coluna. -->
+                                <Grid.Background>
+                                    <DrawingBrush Stretch="Fill" ViewboxUnits="Absolute" Viewbox="0,0,100,100">
+                                        <DrawingBrush.Drawing>
+                                            <DrawingGroup>
+                                                <GeometryDrawing Geometry="M0,0 H100 V100 H0 Z">
+                                                    <GeometryDrawing.Brush>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                            <GradientStop Color="#0F1626" Offset="0" />
+                                                            <GradientStop Color="#1C2338" Offset="0.45" />
+                                                            <GradientStop Color="#2E2A3E" Offset="0.62" />
+                                                            <GradientStop Color="#141821" Offset="1" />
+                                                        </LinearGradientBrush>
+                                                    </GeometryDrawing.Brush>
+                                                </GeometryDrawing>
+                                                <GeometryDrawing Brush="#8FA0C8">
+                                                    <GeometryDrawing.Geometry>
+                                                        <GeometryGroup>
+                                                            <EllipseGeometry Center="12,16" RadiusX="0.45" RadiusY="0.35" />
+                                                            <EllipseGeometry Center="47,22" RadiusX="0.4" RadiusY="0.3" />
+                                                            <EllipseGeometry Center="84,12" RadiusX="0.45" RadiusY="0.35" />
+                                                        </GeometryGroup>
+                                                    </GeometryDrawing.Geometry>
+                                                </GeometryDrawing>
+                                                <GeometryDrawing Brush="#5F7098">
+                                                    <GeometryDrawing.Geometry>
+                                                        <GeometryGroup>
+                                                            <EllipseGeometry Center="30,9" RadiusX="0.35" RadiusY="0.25" />
+                                                            <EllipseGeometry Center="92,30" RadiusX="0.35" RadiusY="0.25" />
+                                                            <EllipseGeometry Center="22,36" RadiusX="0.35" RadiusY="0.25" />
+                                                            <EllipseGeometry Center="6,44" RadiusX="0.4" RadiusY="0.3" />
+                                                            <EllipseGeometry Center="76,41" RadiusX="0.3" RadiusY="0.22" />
+                                                        </GeometryGroup>
+                                                    </GeometryDrawing.Geometry>
+                                                </GeometryDrawing>
+                                                <GeometryDrawing Brush="#232A3E" Geometry="M0,100 L0,62 L14,54 L24,58 L44,38 L58,52 L70,46 L84,56 L100,48 L100,100 Z" />
+                                                <GeometryDrawing Brush="#171C29" Geometry="M0,100 L0,70 L12,76 L30,56 L46,70 L58,62 L76,78 L100,60 L100,100 Z" />
+                                                <GeometryDrawing Brush="#0E1119" Geometry="M0,100 L0,86 Q25,78 50,85 T100,83 L100,100 Z" />
+                                            </DrawingGroup>
+                                        </DrawingBrush.Drawing>
+                                    </DrawingBrush>
+                                </Grid.Background>
+
+                                <!-- Lua (elemento à parte para continuar redonda) -->
+                                <Grid HorizontalAlignment="Center" VerticalAlignment="Top" Margin="150,24,0,0" Width="76" Height="76">
+                                    <Ellipse>
+                                        <Ellipse.Fill>
+                                            <RadialGradientBrush>
+                                                <GradientStop Color="#2EC9D6FF" Offset="0" />
+                                                <GradientStop Color="#00C9D6FF" Offset="1" />
+                                            </RadialGradientBrush>
+                                        </Ellipse.Fill>
+                                    </Ellipse>
+                                    <Ellipse Width="20" Height="20" Fill="#C9D3EA" Opacity="0.85" />
+                                </Grid>
+
+                                <overlay:OverlayCard x:Name="PreviewCard" Margin="12"
+                                                     HorizontalAlignment="Left" VerticalAlignment="Top" />
+                            </Grid>
+
+                            <!-- Legenda das cores (acompanha os limites) -->
+                            <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                                <StackPanel x:Name="Legend" Orientation="Horizontal">
+                                    <Ellipse Width="8" Height="8" Fill="#3DDC84" VerticalAlignment="Center" Margin="0,1,6,0" />
+                                    <TextBlock x:Name="LegendGood" Style="{StaticResource CaptionText}" Text="60+" Margin="0,0,14,0" />
+                                    <Ellipse Width="8" Height="8" Fill="#FFC857" VerticalAlignment="Center" Margin="0,1,6,0" />
+                                    <TextBlock x:Name="LegendOk" Style="{StaticResource CaptionText}" Text="30–59" Margin="0,0,14,0" />
+                                    <Ellipse Width="8" Height="8" Fill="#FF5A5F" VerticalAlignment="Center" Margin="0,1,6,0" />
+                                    <TextBlock x:Name="LegendBad" Style="{StaticResource CaptionText}" Text="abaixo de 30" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource CaptionText}" Margin="0,6,0,0"
+                                           Text="Valores de exemplo, só para visualizar." />
+                            </StackPanel>
                         </Grid>
+                    </Border>
 
-                        <!-- Legenda das cores (acompanha os limites) -->
-                        <StackPanel Grid.Row="2" Margin="0,12,0,0">
-                            <StackPanel x:Name="Legend" Orientation="Horizontal">
-                                <Ellipse Width="8" Height="8" Fill="#3DDC84" VerticalAlignment="Center" Margin="0,1,6,0" />
-                                <TextBlock x:Name="LegendGood" Style="{StaticResource CaptionText}" Text="60+" Margin="0,0,14,0" />
-                                <Ellipse Width="8" Height="8" Fill="#FFC857" VerticalAlignment="Center" Margin="0,1,6,0" />
-                                <TextBlock x:Name="LegendOk" Style="{StaticResource CaptionText}" Text="30–59" Margin="0,0,14,0" />
-                                <Ellipse Width="8" Height="8" Fill="#FF5A5F" VerticalAlignment="Center" Margin="0,1,6,0" />
-                                <TextBlock x:Name="LegendBad" Style="{StaticResource CaptionText}" Text="abaixo de 30" />
+                    <!-- Comportamento -->
+                    <Border Grid.Row="1" Style="{StaticResource SectionCard}" Margin="0,12,0,0">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource SectionIcon}" Text="&#xE713;" />
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="Comportamento" />
                             </StackPanel>
-                            <TextBlock Style="{StaticResource CaptionText}" Margin="0,6,0,0"
-                                       Text="Valores de exemplo, só para visualizar." />
+
+                            <local:SwitchToggle x:Name="HideWhenNoGameSwitch" Style="{StaticResource Switch}" Margin="-10,8,-10,0"
+                                                AutomationProperties.Name="Ocultar quando não houver jogo">
+                                <StackPanel>
+                                    <TextBlock Text="Ocultar quando não houver jogo" TextWrapping="Wrap" />
+                                    <TextBlock Style="{StaticResource CaptionText}" Margin="0,2,0,0"
+                                               Text="Esconde o mostrador fora dos jogos." />
+                                </StackPanel>
+                            </local:SwitchToggle>
+
+                            <Border Style="{StaticResource Divider}" Margin="0,8,0,12" />
+
+                            <TextBlock Style="{StaticResource LabelText}" Text="Atalho para mostrar/ocultar" />
+                            <Button x:Name="HotkeyBox" Style="{StaticResource HotkeyBox}" Margin="0,8,0,0"
+                                    AutomationProperties.Name="Atalho para mostrar/ocultar">
+                                <StackPanel x:Name="HotkeyKeys" Orientation="Horizontal" />
+                            </Button>
+                            <TextBlock x:Name="HotkeyMessage" Style="{StaticResource CaptionText}" Margin="2,6,0,0" MinHeight="31"
+                                       Text="Clique na caixa e pressione as teclas." />
                         </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!-- Comportamento -->
-                <Border Grid.Row="1" Style="{StaticResource SectionCard}" Margin="0,12,0,0">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource SectionIcon}" Text="&#xE713;" />
-                            <TextBlock Style="{StaticResource SectionTitle}" Text="Comportamento" />
-                        </StackPanel>
-
-                        <local:SwitchToggle x:Name="HideWhenNoGameSwitch" Style="{StaticResource Switch}" Margin="-10,8,-10,0"
-                                            AutomationProperties.Name="Ocultar quando não houver jogo">
-                            <StackPanel>
-                                <TextBlock Text="Ocultar quando não houver jogo" TextWrapping="Wrap" />
-                                <TextBlock Style="{StaticResource CaptionText}" Margin="0,2,0,0"
-                                           Text="Esconde o mostrador fora dos jogos." />
-                            </StackPanel>
-                        </local:SwitchToggle>
-
-                        <Border Style="{StaticResource Divider}" Margin="0,8,0,12" />
-
-                        <TextBlock Style="{StaticResource LabelText}" Text="Atalho para mostrar/ocultar" />
-                        <Button x:Name="HotkeyBox" Style="{StaticResource HotkeyBox}" Margin="0,8,0,0"
-                                AutomationProperties.Name="Atalho para mostrar/ocultar">
-                            <StackPanel x:Name="HotkeyKeys" Orientation="Horizontal" />
-                        </Button>
-                        <TextBlock x:Name="HotkeyMessage" Style="{StaticResource CaptionText}" Margin="2,6,0,0"
-                                   Text="Clique na caixa e pressione as teclas." />
-                    </StackPanel>
-                </Border>
+                    </Border>
+                </Grid>
             </Grid>
-        </Grid>
+        </ScrollViewer>
 
         <!-- ═══════════════ Rodapé ═══════════════ -->
         <Border Grid.Row="1" Background="#0F1218" BorderBrush="#1A1F28" BorderThickness="0,1,0,0" Padding="20,12">
